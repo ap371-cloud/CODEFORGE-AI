@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+from codeforge.validation import build_validation
+
+
+def task_record() -> dict:
+    return {
+        "id": "task_demo",
+        "instruction": "Implement the documented behaviour.",
+        "acceptance_criteria": ["The function returns the expected value."],
+        "status": "generated",
+    }
+
+
+def test_validation_keeps_missing_evidence_not_run() -> None:
+    snapshot = build_validation(
+        {"tasks": [task_record()], "references": {}, "tests": {}, "harbor_packages": []},
+        "task_demo",
+    )
+
+    assert snapshot["total"] == 8
+    assert snapshot["status"] == "not_run"
+    assert snapshot["passed"] == 1
+    assert snapshot["failed"] == 0
+    assert snapshot["not_run"] == 7
+    assert all(item["status"] in {"passed", "failed", "not_run"} for item in snapshot["items"])
+
+
+def test_validation_requires_harbor_and_reference_execution_to_pass() -> None:
+    reference = {
+        "artifacts": {"solution_patch": "/missing/solution.patch", "tests_patch": "/missing/tests.patch"},
+        "checks": [
+            {"name": "solution_applies_at_base", "passed": True, "detail": "ok"},
+            {"name": "tests_apply_at_base", "passed": True, "detail": "ok"},
+            {"name": "patched_tree_matches_evidence", "passed": True, "detail": "ok"},
+        ],
+    }
+    tests = {
+        "feature": [{"id": "ft_one", "status": "passed"}],
+        "regression": [],
+        "negative": [],
+    }
+    snapshot = build_validation(
+        {
+            "tasks": [task_record()],
+            "references": {"task_demo": reference},
+            "tests": {"task_demo": tests},
+            "harbor_packages": [],
+        },
+        "task_demo",
+    )
+
+    assert snapshot["status"] == "not_run"
+    assert snapshot["items"][2]["status"] == "passed"
+    assert snapshot["items"][3]["status"] == "passed"
+    assert snapshot["items"][4]["status"] == "passed"
+    assert snapshot["items"][6]["status"] == "passed"
+    assert snapshot["items"][7]["status"] == "not_run"
