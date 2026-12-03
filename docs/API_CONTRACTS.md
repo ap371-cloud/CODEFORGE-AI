@@ -211,9 +211,17 @@ Unknown or unanalyzed repository returns `409 repository_not_ready`. Git failure
 
 Response: `{ "items": [ ...task objects... ], "source": "pipeline" }`. Generation does not execute tests and never sets `status: "validated"`.
 
+### Reference test execution
+
+`POST /api/tasks/{task_id}/execute` runs extracted feature, regression, and negative test entries in a disposable Git worktree and records per-test exit codes, durations, timestamps, and bounded log files. It updates `/api/tests/{task_id}` and `/api/validation/{task_id}`.
+
+Local execution is **disabled by default** because repository tests execute arbitrary Python code and this runner is not a security sandbox. To opt in for trusted repositories only, set `execution.allow_local_execution: true` in `config/settings.yaml` or set `CODEFORGE_ALLOW_LOCAL_EXECUTION=true`. Keep the API bound to localhost. Do not enable this for public deployments or untrusted repositories. A successful reference test run is only one validation gate and does not mark the task validated.
+
+`409 test_execution_unavailable` means local execution is disabled or the reference has no runnable test plan. `404 task_not_found` means the task does not exist; `409 reference_not_found` means reference extraction has not run. Test failures are returned as result rows with `status: "failed"` and are not represented as API transport errors.
+
 ### Validation and Harbor
 
-`GET /api/validation/{task_id}` returns the eight validation steps with real `status`, `command`, `exit_code`, `duration_ms`, `log_path`, `started_at`, and `finished_at`. Missing evidence renders as `not_run`, never `passed`.
+`GET /api/validation/{task_id}` returns recorded validation steps with real `status`, `command`, `exit_code`, `duration_ms`, `log_path`, `started_at`, and `finished_at`. Missing evidence renders as `not_run`, never `passed`. The current local execution endpoint records only the reference-test execution gate; the complete eight-gate validation pipeline is not implemented yet.
 
 `GET /api/harbor/packages` returns package name, schema version, lint status, execution status, reward, and log paths. Reward is `null` until Harbor actually executes the package.
 
