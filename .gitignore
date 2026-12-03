@@ -9,3 +9,7 @@ generated_tasks/
 *.egg-info/
 .impeccable/
 .playwright-mcp/
+
+.env
+.env.*
+!.env.example

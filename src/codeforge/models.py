@@ -98,6 +98,10 @@ class HarborPackageRecord(BaseModel):
     execution_status: ExecutionStatus = "not_run"
     reward: float | None = None
     logs: list[str] = Field(default_factory=list)
+    package_path: str | None = None
+    generated_at: datetime | None = None
+    lint_findings: list[dict] = Field(default_factory=list)
+    execution_summary: dict = Field(default_factory=dict)
 
 
 class ReportRecord(BaseModel):

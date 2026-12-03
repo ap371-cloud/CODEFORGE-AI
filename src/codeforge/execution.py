@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import time
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from .config import Settings
 from .repository import GitFailed, RepositoryManager, run_git
@@ -81,13 +82,7 @@ def execute_reference_tests(
                 target = f"{test_file}::{name}"
 
             command = [sys.executable, "-m", "pytest", "-q", target]
-            env = {
-                **os.environ,
-                "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
-                "PYTHONPATH": os.pathsep.join(filter(None, [str(worktree / "src"), str(worktree), os.environ.get("PYTHONPATH", "")])),
-                "PYTHONDONTWRITEBYTECODE": "1",
-                "PIP_DISABLE_PIP_VERSION_CHECK": "1",
-            }
+            env = _test_environment(worktree)
             before = time.monotonic()
             try:
                 proc = subprocess.run(
@@ -152,12 +147,33 @@ def execute_reference_tests(
 
 
 def _safe_repo_path(value: str) -> str | None:
-    if not isinstance(value, str) or not value or "\\" in value:
+    if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
         return None
     path = Path(value)
-    if path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
+    windows_path = PureWindowsPath(value)
+    if path.is_absolute() or windows_path.is_absolute() or windows_path.drive:
+        return None
+    if any(part in {"", ".", ".."} for part in path.parts):
+        return None
+    if any(ord(char) < 32 for char in value):
         return None
     return path.as_posix()
+
+
+def _test_environment(worktree: Path) -> dict[str, str]:
+    """Pass only process essentials, not API keys and unrelated host secrets."""
+    env_keys = (
+        "PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "HOME",
+        "USERPROFILE", "PATHEXT", "COMSPEC", "LANG", "LC_ALL",
+    )
+    env = {key: os.environ[key] for key in env_keys if key in os.environ}
+    env.update({
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONPATH": os.pathsep.join([str(worktree / "src"), str(worktree)]),
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+    })
+    return env
 
 
 def _result(item: dict, status: str, duration_ms: int, failure: str | None, exit_code: int | None, log_path: str | None = None) -> dict:

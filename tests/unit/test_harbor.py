@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from codeforge.config import load_settings
+from codeforge.harbor import HarborExecutionDisabled, HarborService
+from codeforge.state import StateStore
+
+
+def git(path: Path, *args: str) -> str:
+    result = subprocess.run(
+        ["git", *args], cwd=path, capture_output=True, text=True, check=True
+    )
+    return result.stdout.strip()
+
+
+def test_harbor_package_generation_creates_valid_task_tree(tmp_path: Path) -> None:
+    base = load_settings()
+    app = base.app.model_copy(update={
+        "data_dir": "state",
+        "repositories_dir": "repositories",
+        "generated_tasks_dir": "generated_tasks",
+        "reports_dir": "reports",
+    })
+    settings = base.model_copy(update={"app": app, "project_root": tmp_path})
+    repository = tmp_path / "repositories" / "click"
+    repository.mkdir(parents=True)
+    git(repository, "init", "--quiet")
+    git(repository, "config", "user.email", "tests@example.invalid")
+    git(repository, "config", "user.name", "CodeForge Tests")
+    (repository / "README.md").write_text("fixture\n", encoding="utf-8")
+    git(repository, "add", "README.md")
+    git(repository, "commit", "--quiet", "-m", "fixture")
+    baseline = git(repository, "rev-parse", "HEAD")
+    git(repository, "remote", "add", "origin", "https://github.com/pallets/click")
+
+    artifact_dir = tmp_path / "generated_tasks" / "task_demo"
+    artifact_dir.mkdir(parents=True)
+    solution_patch = artifact_dir / "solution.patch"
+    tests_patch = artifact_dir / "tests.patch"
+    solution_patch.write_text("diff --git a/a.py b/a.py\n", encoding="utf-8")
+    tests_patch.write_text("diff --git a/test_a.py b/test_a.py\n", encoding="utf-8")
+
+    task = {
+        "id": "task_demo",
+        "title": "Add an example feature",
+        "status": "generated",
+        "repository_id": "click",
+        "baseline_commit": baseline,
+        "evidence_commit": baseline,
+        "difficulty": "easy",
+        "category": "validation",
+        "instruction": "Implement the example feature.",
+        "requirements": ["Add the behaviour."],
+        "acceptance_criteria": ["The new test passes."],
+    }
+    store = StateStore(tmp_path / "state" / "pipeline.json")
+    store.update(lambda state: (
+        state["repositories"].append({
+            "id": "click",
+            "url": "https://github.com/pallets/click",
+            "analysis_status": "analyzed",
+        }),
+        state["tasks"].append(task),
+        state["references"].update({
+            "task_demo": {
+                "artifacts": {
+                    "solution_patch": str(solution_patch),
+                    "tests_patch": str(tests_patch),
+                }
+            }
+        }),
+    ))
+
+    package = HarborService(settings, store).generate("task_demo")
+    root = Path(package["package_path"])
+    assert (root / "task.toml").is_file()
+    assert (root / "instruction.md").is_file()
+    assert (root / "environment" / "Dockerfile").is_file()
+    assert (root / "solution" / "solution.patch").read_text(encoding="utf-8") == solution_patch.read_text(encoding="utf-8")
+    assert (root / "solution" / "tests.patch").is_file()
+    assert (root / "solution" / "solve.sh").stat().st_mode & 0o111
+    assert (root / "tests" / "test.sh").stat().st_mode & 0o111
+    assert package["lint_status"] == "not_run"
+    assert package["execution_status"] == "not_run"
+    assert store.load()["harbor_packages"][0]["task_id"] == "task_demo"
+
+
+def test_harbor_run_is_disabled_by_default(tmp_path: Path) -> None:
+    base = load_settings()
+    app = base.app.model_copy(update={"data_dir": str(tmp_path / "state")})
+    settings = base.model_copy(update={"app": app, "project_root": tmp_path})
+    store = StateStore(tmp_path / "state" / "pipeline.json")
+    with pytest.raises(HarborExecutionDisabled):
+        HarborService(settings, store).run("task_demo")
+
+
+def test_harbor_task_ids_cannot_traverse_paths(tmp_path: Path) -> None:
+    settings = load_settings()
+    app = settings.app.model_copy(update={"data_dir": str(tmp_path / "state")})
+    scoped = settings.model_copy(update={"app": app, "project_root": tmp_path})
+    with pytest.raises(Exception):
+        HarborService(scoped, StateStore(tmp_path / "state" / "pipeline.json")).generate("../escape")

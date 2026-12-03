@@ -74,4 +74,6 @@ def test_unsafe_test_path_is_rejected(tmp_path: Path) -> None:
 
     assert _safe_repo_path("../outside.py") is None
     assert _safe_repo_path("/tmp/outside.py") is None
+    assert _safe_repo_path("C:/outside.py") is None
+    assert _safe_repo_path("tests\\\\..\\\\outside.py") is None
     assert _safe_repo_path("tests/test_ok.py") == "tests/test_ok.py"

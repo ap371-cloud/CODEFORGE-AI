@@ -24,6 +24,7 @@ class AppSettings(BaseModel):
 class HarborSettings(BaseModel):
     version: str
     package_schema_version: str = "1.4"
+    timeout_sec: int = Field(default=3600, gt=0)
 
 
 class ExecutionSettings(BaseModel):
@@ -31,6 +32,7 @@ class ExecutionSettings(BaseModel):
     max_file_size_bytes: int = Field(default=200_000, gt=0)
     max_files_per_repository: int = Field(default=4000, gt=0)
     allow_local_execution: bool = False
+    allow_harbor_execution: bool = False
 
 
 class LoggingSettings(BaseModel):
@@ -93,6 +95,8 @@ def load_settings(path: Path | None = None) -> Settings:
         ("harbor", "version"): "CODEFORGE_HARBOR_VERSION",
         ("execution", "timeout_sec"): "CODEFORGE_EXECUTION_TIMEOUT_SEC",
         ("execution", "allow_local_execution"): "CODEFORGE_ALLOW_LOCAL_EXECUTION",
+        ("execution", "allow_harbor_execution"): "CODEFORGE_ALLOW_HARBOR_EXECUTION",
+        ("harbor", "timeout_sec"): "CODEFORGE_HARBOR_TIMEOUT_SEC",
         ("logging", "level"): "CODEFORGE_LOG_LEVEL",
         ("logging", "json_output"): "CODEFORGE_JSON_LOGS",
     }

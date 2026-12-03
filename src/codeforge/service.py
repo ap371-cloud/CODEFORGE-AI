@@ -221,6 +221,8 @@ def _replace_tasks(state: dict, tasks: list[dict]) -> None:
         state["validation"].pop(task_id, None)
         state["tests"].pop(task_id, None)
         state["references"].pop(task_id, None)
+        state["reports"] = [item for item in state["reports"] if item.get("task_id") != task_id]
+        state["harbor_packages"] = [item for item in state["harbor_packages"] if item.get("task_id") != task_id]
 
 
 class ReferenceService:

@@ -33,7 +33,10 @@ def test_meta_has_no_fabricated_capabilities(client: TestClient) -> None:
         "task_generation": True,
         "reference_solutions": True,
         "test_execution": True,
+        "local_test_execution_enabled": False,
         "eight_gate_validation": True,
+        "harbor_package_generation": True,
+        "harbor_lint": False,
         "harbor_execution": False,
     }
 

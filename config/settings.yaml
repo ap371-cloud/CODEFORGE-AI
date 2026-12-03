@@ -9,12 +9,14 @@ app:
 harbor:
   version: 0.25.0
   package_schema_version: "1.4"
+  timeout_sec: 3600
 
 execution:
   timeout_sec: 300
   max_file_size_bytes: 200000
   max_files_per_repository: 4000
   allow_local_execution: false
+  allow_harbor_execution: false
 
 logging:
   level: INFO

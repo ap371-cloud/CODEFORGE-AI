@@ -19,10 +19,10 @@ All 25 discovered candidates are now generated tasks grounded in their evidence 
 | Repository analyzer | Complete | AST structure, source/test discovery, dependency metadata |
 | Feature discovery | Complete | History mining, structural checks, duplicate handling |
 | Task generator | Complete | Deterministic requirements and acceptance criteria from evidence diffs |
-| Reference solution + tests | Pending | Isolated worktrees, real execution |
-| Validation engine | Pending | 8-step validation sequence |
-| Harbor v0.25.0 integration | Pending | CLI pin + lint; execution blocked by missing Docker/WSL |
-| Reporting | Pending | Machine-readable JSON reports |
+| Reference solution + tests | Implemented | Extracted patches, bounded local runner behind explicit opt-in; Harbor reference trial runs in Docker when enabled |
+| Validation engine | Implemented | Evidence-backed eight-gate snapshot; extracted-but-unrun test records remain not_run |
+| Harbor v0.25.0 integration | Implemented, runtime-dependent | Package generation, version-gated lint, opt-in Docker reference run; this environment still needs Harbor/Docker to produce a real trial result |
+| Reporting | Implemented | Per-task JSON report persistence and exact JSON export from the frontend |
 | E2E / docs | Pending | Final gate |
 
 ## Completed in Phase 1/2
@@ -109,3 +109,13 @@ All 25 discovered candidates are now generated tasks grounded in their evidence 
 ## Next milestone
 
 Phase 7: reference solution and independent test extraction. Use an isolated worktree to materialise the evidence diff, split feature/regression/negative tests without copying the patch into the instruction, and record real execution evidence. Harbor packaging stays after validation exists.
+
+
+## Phase 7/8 implementation update
+
+- Harbor packages are generated per task with the pinned baseline, repository URL, solution patch, evidence test patch, Docker environment, Oracle solve script, and a reward-file verifier.
+- Harbor lint is invoked only after checking the installed CLI version against the configured pin.
+- Harbor reference execution uses Harbor's local job runner with the Oracle agent and a Docker environment. It remains opt-in and records reward/result evidence; no successful status is inferred from a zero CLI exit code alone.
+- Validation treats extracted test rows as not_run until they have actual execution outcomes.
+- Frontend controls are wired to task-specific test, validation, package, lint, and run endpoints; report exports are selected per task.
+- Local execution no longer inherits arbitrary environment variables from the host and rejects Windows drive-qualified test paths.

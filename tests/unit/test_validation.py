@@ -56,3 +56,48 @@ def test_validation_requires_harbor_and_reference_execution_to_pass() -> None:
     assert snapshot["items"][4]["status"] == "passed"
     assert snapshot["items"][6]["status"] == "passed"
     assert snapshot["items"][7]["status"] == "not_run"
+
+
+def test_extracted_but_unrun_tests_remain_not_run() -> None:
+    snapshot = build_validation(
+        {
+            "tasks": [task_record()],
+            "references": {},
+            "tests": {
+                "task_demo": {
+                    "feature": [{"id": "ft_one", "status": "not_run"}],
+                    "regression": [],
+                    "negative": [],
+                }
+            },
+            "harbor_packages": [],
+        },
+        "task_demo",
+    )
+
+    assert snapshot["items"][6]["status"] == "not_run"
+    assert snapshot["status"] == "not_run"
+
+
+def test_a_real_failed_test_fails_the_reference_test_gate() -> None:
+    snapshot = build_validation(
+        {
+            "tasks": [task_record()],
+            "references": {},
+            "tests": {
+                "task_demo": {
+                    "feature": [
+                        {"id": "ft_one", "status": "passed"},
+                        {"id": "ft_two", "status": "failed"},
+                    ],
+                    "regression": [],
+                    "negative": [],
+                }
+            },
+            "harbor_packages": [],
+        },
+        "task_demo",
+    )
+
+    assert snapshot["items"][6]["status"] == "failed"
+    assert snapshot["status"] == "failed"

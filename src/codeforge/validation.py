@@ -86,12 +86,19 @@ def build_validation(state: dict, task_id: str) -> dict:
         f"{len(execution_rows)} extracted test record(s) available" if plan_ok else "No extracted test plan is available",
     )
 
-    if execution_rows:
-        failed_rows = sum(row.get("status") != "passed" for row in execution_rows)
-        execution_status = "passed" if failed_rows == 0 else "failed"
-        execution_detail = f"{len(execution_rows) - failed_rows}/{len(execution_rows)} test record(s) passed"
-    else:
+    executed_statuses = [row.get("status") for row in execution_rows]
+    if not execution_rows or all(status in {None, "not_run", "skipped"} for status in executed_statuses):
         execution_status, execution_detail = "not_run", "Reference tests have not been executed"
+    elif any(status == "failed" for status in executed_statuses):
+        failed_rows = sum(status == "failed" for status in executed_statuses)
+        passed_rows = sum(status == "passed" for status in executed_statuses)
+        execution_status = "failed"
+        execution_detail = f"{passed_rows}/{len(execution_rows)} test record(s) passed; {failed_rows} failed"
+    elif all(status == "passed" for status in executed_statuses):
+        execution_status = "passed"
+        execution_detail = f"{len(execution_rows)}/{len(execution_rows)} test record(s) passed"
+    else:
+        execution_status, execution_detail = "not_run", "Reference test execution is incomplete"
     execution_gate = result("reference_tests", GATES[6][1], execution_status, execution_detail)
 
     if package and package.get("lint_status") == "passed" and package.get("execution_status") == "passed":

@@ -10,7 +10,7 @@ from . import __version__
 from .config import Settings, load_settings
 from .execution import TestExecutionError, TestExecutionUnavailable
 from .execution_service import ExecutionReferenceMissing, ExecutionTaskNotFound, TestExecutionService
-from .logging import configure_logging, get_logger
+from .harbor import (\n    HarborError, HarborExecutionDisabled, HarborPackageError, HarborPackageMissing,\n    HarborReferenceMissing, HarborService, HarborTaskNotFound, HarborUnavailable,\n)\nfrom .logging import configure_logging, get_logger
 from .repository import InvalidRepositoryUrl, RepositoryDirty, RepositoryError, UnsupportedRepository
 from .service import (
     DiscoveryNotReady,
@@ -49,6 +49,7 @@ def create_app(
     generation: TaskGenerationService | None = None,
     reference: ReferenceService | None = None,
     execution: TestExecutionService | None = None,
+    harbor_service: HarborService | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     configure_logging(settings.logging, settings.project_root / "state" / "codeforge.log")
@@ -58,6 +59,7 @@ def create_app(
     generation = generation or TaskGenerationService(settings, store)
     reference = reference or ReferenceService(settings, store)
     execution = execution or TestExecutionService(settings, store)
+    harbor_service = harbor_service or HarborService(settings, store)
 
     app = FastAPI(title=settings.app.name, version=__version__)
     app.state.settings = settings
@@ -67,6 +69,7 @@ def create_app(
     app.state.generation = generation
     app.state.reference = reference
     app.state.execution = execution
+    app.state.harbor_service = harbor_service
 
     frontend_dir = settings.project_root / "frontend"
     app.mount("/assets", StaticFiles(directory=frontend_dir / "assets"), name="assets")
@@ -95,11 +98,13 @@ def create_app(
 
     @app.get("/api/meta")
     def meta() -> dict:
+        harbor_runtime = harbor_service.runtime_status()
         return {
             "product": settings.app.name,
             "version": __version__,
             "harbor_version": settings.harbor.version,
             "demo_mode": False,
+            "runtime": harbor_runtime,
             "capabilities": {
                 "pipeline": False,
                 "repository_analysis": True,
@@ -107,8 +112,11 @@ def create_app(
                 "task_generation": True,
                 "reference_solutions": True,
                 "test_execution": True,
+                "local_test_execution_enabled": settings.execution.allow_local_execution,
                 "eight_gate_validation": True,
-                "harbor_execution": False,
+                "harbor_package_generation": True,
+                "harbor_lint": harbor_runtime["lint_ready"],
+                "harbor_execution": harbor_runtime["execution_ready"],
             },
         }
 
@@ -239,7 +247,13 @@ def create_app(
 
     @app.get("/api/validation/{task_id}")
     def validation(task_id: str) -> dict:
-        return {"items": store.load()["validation"].get(task_id, []), "source": "pipeline"}
+        state = store.load()
+        report = next((item for item in state["reports"] if item.get("task_id") == task_id), None)
+        return {
+            "items": state["validation"].get(task_id, []),
+            "status": report.get("status", "not_run") if report else "not_run",
+            "source": "pipeline",
+        }
 
     @app.post("/api/validation/{task_id}/run")
     def run_validation(task_id: str) -> JSONResponse:
@@ -251,8 +265,12 @@ def create_app(
         def persist(current: dict) -> None:
             current["validation"][task_id] = snapshot["items"]
             for task in current["tasks"]:
-                if task.get("id") == task_id and snapshot["status"] == "passed":
-                    task["status"] = "validated"
+                if task.get("id") == task_id:
+                    task["status"] = (
+                        "validated" if snapshot["status"] == "passed"
+                        else "failed" if snapshot["status"] == "failed"
+                        else "generated"
+                    )
             report = {
                 "task_id": task_id,
                 "status": snapshot["status"],
@@ -274,6 +292,40 @@ def create_app(
     @app.get("/api/harbor/packages")
     def harbor_packages() -> dict:
         return {"items": store.load()["harbor_packages"], "source": "pipeline"}
+
+    @app.post("/api/harbor/packages/{task_id}")
+    def generate_harbor_package(task_id: str) -> JSONResponse:
+        try:
+            return JSONResponse(harbor_service.generate(task_id))
+        except HarborTaskNotFound as exc:
+            return _error(exc.code, str(exc), 404)
+        except HarborReferenceMissing as exc:
+            return _error(exc.code, str(exc), 409)
+        except HarborPackageError as exc:
+            return _error(exc.code, str(exc), 409)
+        except (OSError, ValueError) as exc:
+            logger.exception("Harbor package generation failed", extra={"context": {"task": task_id}})
+            return _error("harbor_package_error", str(exc), 500)
+
+    @app.post("/api/harbor/packages/{task_id}/lint")
+    def lint_harbor_package(task_id: str) -> JSONResponse:
+        try:
+            return JSONResponse(harbor_service.lint(task_id))
+        except HarborPackageMissing as exc:
+            return _error(exc.code, str(exc), 404)
+        except HarborUnavailable as exc:
+            return _error(exc.code, str(exc), 409)
+        except HarborPackageError as exc:
+            return _error(exc.code, str(exc), 409)
+
+    @app.post("/api/harbor/packages/{task_id}/run")
+    def run_harbor_package(task_id: str) -> JSONResponse:
+        try:
+            return JSONResponse(harbor_service.run(task_id))
+        except HarborPackageMissing as exc:
+            return _error(exc.code, str(exc), 404)
+        except (HarborUnavailable, HarborExecutionDisabled, HarborPackageError) as exc:
+            return _error(exc.code, str(exc), 409)
 
     @app.get("/api/reports")
     def reports() -> dict:
