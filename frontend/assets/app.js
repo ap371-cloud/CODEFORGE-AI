@@ -237,7 +237,6 @@ async function load() {
     ["repositories", "/api/repositories"],
     ["candidates", `/api/candidates?repository_id=${encodeURIComponent(document.getElementById("repository-select")?.value || "click")}`],
     ["tasks", "/api/tasks"],
-    ["validation", "/api/validation/task_001"],
     ["harbor", "/api/harbor/packages"],
     ["reports", "/api/reports"],
   ];
@@ -249,39 +248,34 @@ async function load() {
     if (result.status === "fulfilled") data[key] = result.value;
     else state.endpointErrors.push(`${key}: ${result.reason.message}`);
   });
-  if (!data.validation?.items?.length) {
-    const gates = await api("/api/validation/task_001").catch(() => null);
-    if (gates) data.validation = gates;
-  }
-
   state.data = data;
   if (!data.tasks?.items?.some((item) => item.id === state.taskId)) {
     state.taskId = data.tasks?.items?.[0]?.id || null;
   }
-  await loadReference();
+  await loadTaskDetails(state.taskId);
   state.loading = false;
   render();
 }
 
-async function loadReference(taskId = state.taskId) {
-  if (!taskId || !state.meta?.capabilities?.reference_solutions) {
+async function loadTaskDetails(taskId = state.taskId) {
+  if (!taskId || !state.data) {
     state.reference = null;
+    state.referenceError = null;
+    if (state.data) { state.data.tests = emptyTests(); state.data.validation = { items: [], status: "not_run", source: "pipeline" }; }
     return;
   }
-  try {
-    const reference = await api(`/api/tasks/${encodeURIComponent(taskId)}/reference`);
-    if (state.taskId !== taskId) return;
-    state.reference = reference;
-    state.referenceError = null;
-    state.data.tests = reference.tests || emptyTests();
-  } catch (error) {
-    if (state.taskId !== taskId) return;
-    state.reference = null;
-    state.referenceError = error.status && error.status !== 404 ? error.message : null;
-    state.data.tests = emptyTests();
-  }
+  const results = await Promise.allSettled([
+    api("/api/tasks/" + encodeURIComponent(taskId) + "/reference"),
+    api("/api/tests/" + encodeURIComponent(taskId)),
+    api("/api/validation/" + encodeURIComponent(taskId)),
+  ]);
+  if (state.taskId !== taskId) return;
+  if (results[0].status === "fulfilled") { state.reference = results[0].value; state.referenceError = null; }
+  else { state.reference = null; state.referenceError = results[0].reason.status && results[0].reason.status !== 404 ? results[0].reason.message : null; }
+  const tests = results[1].status === "fulfilled" ? results[1].value : {};
+  state.data.tests = { ...emptyTests(), ...tests };
+  state.data.validation = results[2].status === "fulfilled" ? results[2].value : { items: [], status: "not_run", source: "pipeline" };
 }
-
 function currentTask() {
   const all = tasks();
   return all.find((item) => item.id === state.taskId) || all[0] || null;
@@ -358,7 +352,7 @@ function renderDashboard() {
   const canRun = Boolean(state.meta?.capabilities?.pipeline);
 
   return `${pageHead("Dashboard", "Eight validation gates must be backed by real evidence before any task is shown as validated.",
-    `<button class="btn btn-primary" data-action="run-pipeline" ${canRun ? "" : "disabled aria-disabled=true title='Backend pipeline is not connected'"}>${icon("arrow")}Run pipeline</button>`)}
+    `<button class="btn btn-primary" data-action="run-validation" ${canRun ? "" : "disabled aria-disabled=true title='Backend pipeline is not connected'"}>${icon("arrow")}Run pipeline</button>`)}
     <div class="stack">
       <div class="metric-grid">
         <div class="metric"><div class="metric-label">Task candidates</div><div class="metric-value">${candidates().length}</div><div class="metric-note">${esc(sourceLabel(state.data?.candidates?.source))}</div></div>
@@ -591,9 +585,12 @@ function renderTests() {
     ? `<button class="btn btn-primary" data-action="extract-reference" ${state.referenceLoading ? "disabled aria-disabled=true" : ""}>${icon("arrow")}${state.referenceLoading ? "Extracting…" : "Extract reference"}</button>`
     : "";
   const sourceNote = reference
-    ? `Test plan extracted from the evidence diff at ${esc(reference.prepared_at)}. Nothing here has executed.`
+    ? `Test plan extracted from the evidence diff at ${esc(reference.prepared_at)}. Execution statuses below are updated only after a run.`
     : "Tests appear after the reference solution is extracted. No execution is claimed before that.";
-  return `${pageHead("Test Management", "Tests assert behaviour. File-existence checks alone are not accepted as evidence.", `${taskPicker()}${extractButton}`)}
+  const runButton = currentTask()
+    ? `<button class="btn" data-action="execute-tests" ${state.meta?.capabilities?.local_test_execution_enabled ? "" : "disabled title='Local execution is disabled in config'"}>Run local tests</button><button class="btn" data-action="run-validation">Run validation</button>`
+    : "";
+  return `${pageHead("Test Management", "Tests assert behaviour. File-existence checks alone are not accepted as evidence.", `${taskPicker()}${extractButton}${runButton}`)}
     <section class="panel">
       <div class="tabs" role="tablist" aria-label="Test categories">${tabs.map(([key, label]) => `<button class="tab" role="tab" aria-selected="${state.testTab === key}" data-action="tab" data-tab="${key}">${label}</button>`).join("")}</div>
       <div class="panel-body"><p class="muted small">${sourceNote}</p></div>
@@ -603,8 +600,14 @@ function renderTests() {
 }
 
 function renderHarbor() {
-  const command = "harbor lint ./generated_tasks/task_001";
-  return `${pageHead("Harbor Execution", "Packages target Harbor v0.25.0. Reward stays empty until Harbor produces it.")}
+  const task = currentTask();
+  const pkg = packages().find((item) => item.task_id === task?.id);
+  const caps = state.meta?.capabilities || {};
+  const command = pkg?.package_path ? "harbor lint " + pkg.package_path : "Generate a Harbor package first";
+  const actions = task
+    ? `${taskPicker()}<button class="btn btn-primary" data-action="harbor-generate" ${caps.harbor_package_generation ? "" : "disabled"}>Generate Harbor package</button>${pkg ? `<button class="btn" data-action="harbor-lint" ${caps.harbor_lint ? "" : "disabled title='Install pinned Harbor CLI'"}>Run Harbor lint</button><button class="btn" data-action="harbor-run" ${caps.harbor_execution ? "" : "disabled title='Enable Harbor execution and Docker'"}>Run reference trial</button>` : ""}`
+    : "";
+  return `${pageHead("Harbor Execution", "Generate a Harbor-compatible task, lint it with the pinned CLI, and run the reference solution inside Docker.", actions)}
     <div class="stack">
       <section class="panel"><div class="panel-head"><div><h3>Task packages</h3><p>Schema version and verification state</p></div></div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Package</th><th>Schema</th><th>Lint</th><th>Execution</th><th>Reward</th><th>Logs</th></tr></thead><tbody>
@@ -635,7 +638,7 @@ function renderReports() {
     <div class="two-col">
       <section class="panel"><div class="panel-head"><div><h3>Generated reports</h3><p>${reports().length} available</p></div></div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Status</th><th>Generated</th><th>Export</th></tr></thead><tbody>
-          ${reports().length ? reports().map((report) => `<tr><td class="primary-cell mono">${esc(report.task_id || "unknown")}</td><td>${badge(report.status || "not_generated")}</td><td class="mono">${esc(report.generated_at || "not generated")}</td><td><button class="btn btn-ghost" data-action="export">${icon("download")}Export JSON</button></td></tr>`).join("") : `<tr><td colspan="4">${emptyState("No reports", "Reports are written after validation completes.")}</td></tr>`}
+          ${reports().length ? reports().map((report) => `<tr><td class="primary-cell mono">${esc(report.task_id || "unknown")}</td><td>${badge(report.status || "not_generated")}</td><td class="mono">${esc(report.generated_at || "not generated")}</td><td><button class="btn btn-ghost" data-action="export" data-task-id="${esc(report.task_id)}">${icon("download")}Export JSON</button></td></tr>`).join("") : `<tr><td colspan="4">${emptyState("No reports", "Reports are written after validation completes.")}</td></tr>`}
         </tbody></table></div>
       </section>
       <section class="panel"><div class="panel-head"><div><h3>JSON preview</h3><p>Read-only view of selected report</p></div>${badge(state.data?.reports?.source || "not_run")}</div><pre class="code-block">${esc(reportJson())}</pre></section>
@@ -684,13 +687,15 @@ function setMessage(text, kind = "") {
   document.getElementById("status-text").textContent = text;
 }
 
-function downloadReport() {
-  const blob = new Blob([reportJson()], { type: "application/json" });
+function downloadReport(taskId) {
+  const report = reports().find((item) => item.task_id === taskId);
+  if (!report) { setMessage("No report exists for this task", "error"); return; }
+  const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   const prefix = window.CODEFORGE_DEMO ? "sample-" : "";
   link.href = url;
-  link.download = `${prefix}codeforge-report.json`;
+  link.download = `${prefix}codeforge-${String(taskId || "report").replace(/[^a-zA-Z0-9_-]+/g, "_")}-report.json`;
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -719,7 +724,7 @@ async function handleAction(event) {
       state.reference = null;
       state.referenceError = null;
       state.data.tests = emptyTests();
-      await loadReference();
+      await loadTaskDetails(state.taskId)
       state.route = "solution";
       if (location.hash !== "#/solution") location.hash = "#/solution";
       render();
@@ -753,7 +758,7 @@ async function handleAction(event) {
       load();
       break;
     case "export":
-      downloadReport();
+      downloadReport(target.dataset.taskId);
       break;
     case "copy":
       try {
@@ -800,9 +805,54 @@ async function handleAction(event) {
       }
       break;
     }
-    case "run-pipeline":
-      setMessage("Pipeline execution is not connected to this frontend build", "error");
-      break;
+    case "run-validation": {
+      const task = currentTask(); if (!task) return;
+      setMessage("Running eight validation gates for " + task.id + "…");
+      try {
+        const result = await api("/api/validation/" + encodeURIComponent(task.id) + "/run", { method: "POST" });
+        state.data.validation = { items: result.items, status: result.status, source: "pipeline" };
+        state.data.tasks = await api("/api/tasks"); state.data.reports = await api("/api/reports");
+        setMessage("Validation " + result.status + ": " + result.passed + "/" + result.total + " passed, " + result.failed + " failed, " + result.not_run + " not run", result.status === "passed" ? "ok" : "error");
+      } catch (error) { setMessage("Validation failed to run: " + error.message, "error"); }
+      render(); break;
+    }
+    case "execute-tests": {
+      const task = currentTask(); if (!task || !state.meta?.capabilities?.local_test_execution_enabled) return;
+      setMessage("Executing extracted tests for " + task.id + "…");
+      try {
+        const result = await api("/api/tasks/" + encodeURIComponent(task.id) + "/execute", { method: "POST" });
+        await loadTaskDetails(task.id); state.data.tasks = await api("/api/tasks");
+        setMessage("Local execution " + result.status + ": " + result.summary.passed + "/" + result.summary.total + " passed", result.status === "passed" ? "ok" : "error");
+      } catch (error) { setMessage("Test execution failed: " + error.message, "error"); }
+      render(); break;
+    }
+    case "harbor-generate": {
+      const task = currentTask(); if (!task) return;
+      setMessage("Generating Harbor package for " + task.id + "…");
+      try { await api("/api/harbor/packages/" + encodeURIComponent(task.id), { method: "POST" }); state.data.harbor = await api("/api/harbor/packages"); setMessage("Harbor task package generated", "ok"); }
+      catch (error) { setMessage("Harbor package generation failed: " + error.message, "error"); }
+      render(); break;
+    }
+    case "harbor-lint": {
+      const task = currentTask(); if (!task) return;
+      setMessage("Linting Harbor package for " + task.id + "…");
+      try { const result = await api("/api/harbor/packages/" + encodeURIComponent(task.id) + "/lint", { method: "POST" }); state.data.harbor = await api("/api/harbor/packages"); setMessage(result.lint_status === "passed" ? "Harbor lint passed" : "Harbor lint failed: " + (result.lint_detail || "see saved logs"), result.lint_status === "passed" ? "ok" : "error"); }
+      catch (error) { setMessage("Harbor lint unavailable: " + error.message, "error"); }
+      render(); break;
+    }
+    case "harbor-run": {
+      const task = currentTask(); if (!task) return;
+      setMessage("Starting isolated Harbor reference trial for " + task.id + "…");
+      try {
+        const result = await api("/api/harbor/packages/" + encodeURIComponent(task.id) + "/run", { method: "POST" });
+        state.data.harbor = await api("/api/harbor/packages");
+        const validation = await api("/api/validation/" + encodeURIComponent(task.id) + "/run", { method: "POST" });
+        state.data.validation = { items: validation.items, status: validation.status, source: "pipeline" };
+        state.data.tasks = await api("/api/tasks"); state.data.reports = await api("/api/reports");
+        setMessage("Harbor trial " + result.execution_status + ": reward " + (result.reward ?? "not recorded") + "; validation " + validation.status, result.execution_status === "passed" ? "ok" : "error");
+      } catch (error) { setMessage("Harbor trial could not run: " + error.message, "error"); }
+      render(); break;
+    }
     default:
       break;
   }
