@@ -221,7 +221,7 @@ Local execution is **disabled by default** because repository tests execute arbi
 
 ### Validation and Harbor
 
-`GET /api/validation/{task_id}` returns recorded validation steps with real `status`, `command`, `exit_code`, `duration_ms`, `log_path`, `started_at`, and `finished_at`. Missing evidence renders as `not_run`, never `passed`. The current local execution endpoint records only the reference-test execution gate; the complete eight-gate validation pipeline is not implemented yet.
+`GET /api/validation/{task_id}` returns recorded validation steps with real `status`, `command`, `exit_code`, `duration_ms`, `log_path`, `started_at`, and `finished_at`. `POST /api/validation/{task_id}/run` records the current eight-gate snapshot. Missing evidence renders as `not_run`, never `passed`. `POST /api/validation/{task_id}/run` evaluates eight evidence-backed gates: task specification, reference artifacts, solution patch, test patch, evidence reconstruction, test plan, reference-test execution, and Harbor validation. Missing evidence remains `not_run`; the overall result is `passed` only when all eight gates pass. The endpoint persists the gate rows and a JSON report. A task is marked `validated` only after all gates pass.
 
 `GET /api/harbor/packages` returns package name, schema version, lint status, execution status, reward, and log paths. Reward is `null` until Harbor actually executes the package.
 
