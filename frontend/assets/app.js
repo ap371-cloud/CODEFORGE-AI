@@ -214,7 +214,7 @@ async function load() {
 
   const requests = [
     ["repositories", "/api/repositories"],
-    ["candidates", "/api/candidates?repository_id=click"],
+    ["candidates", `/api/candidates?repository_id=${encodeURIComponent(document.getElementById("repository-select")?.value || "click")}`],
     ["tasks", "/api/tasks"],
     ["validation", "/api/validation/task_001"],
     ["harbor", "/api/harbor/packages"],
@@ -411,6 +411,8 @@ function candidateDetail() {
     <div class="kv"><dt>Category</dt><dd>${esc(item.category)}</dd></div>
     <div class="kv"><dt>Difficulty</dt><dd>${esc(item.difficulty)}</dd></div>
     <div class="kv"><dt>Evidence commit</dt><dd class="mono">${esc(item.evidence_commit)}</dd></div>
+    <div class="kv"><dt>Task baseline</dt><dd class="mono">${esc(item.base_commit || "—")}</dd></div>
+    <div class="kv"><dt>Evidence files</dt><dd class="mono">${esc((item.evidence_paths || []).join(", ") || "—")}</dd></div>
     <div class="kv"><dt>Duplicate check</dt><dd>${item.duplicate_of ? esc(item.duplicate_of) : "No duplicate found"}</dd></div>
     <div class="kv"><dt>Selection</dt><dd>${badge("selected", `${selected.length} selected`)}</dd></div>
   </dl>
@@ -420,10 +422,13 @@ function candidateDetail() {
 
 function renderDiscovery() {
   const categories = [...new Set(candidates().map((item) => item.category))];
+  const canDiscover = Boolean(state.meta?.capabilities?.discovery && repositories().length);
   return `${pageHead("Task Discovery", "Candidates are accepted only with repository evidence and a duplicate check.")}
     <div class="stack">
       <section class="panel">
-        <div class="panel-head"><div><h3>Discovered candidates</h3><p id="candidate-count">${filteredCandidates().length} of ${candidates().length} shown · <span id="selection-count">${state.selected.size}</span> selected</p></div>${badge(state.data?.candidates?.source || "not_run")}</div>
+        <div class="panel-head"><div><h3>Discovered candidates</h3><p id="candidate-count">${filteredCandidates().length} of ${candidates().length} shown · <span id="selection-count">${state.selected.size}</span> selected</p></div>
+          <div class="page-actions">${badge(state.data?.candidates?.source || "not_run")}<button class="btn btn-primary" data-action="discover" ${canDiscover ? "" : "disabled aria-disabled=true title='Analyze a repository first'"}>${icon("arrow")}Discover from history</button></div>
+        </div>
         <div class="panel-body">
           <div class="toolbar">
             <div class="field"><label for="candidate-query">Search</label><input id="candidate-query" type="search" placeholder="Title, summary, or category" value="${esc(state.query)}"></div>
@@ -630,6 +635,26 @@ async function handleAction(event) {
         if (message) { message.textContent = "Clipboard unavailable; select the command manually"; message.className = "message message-error"; }
       }
       break;
+    case "discover": {
+      if (window.CODEFORGE_DEMO || !state.meta?.capabilities?.discovery) return;
+      const repositoryId = document.getElementById("repository-select")?.value || "click";
+      setMessage("Mining pinned repository history…");
+      try {
+        const response = await fetch("/api/discovery", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ repository_id: repositoryId, limit: 25 }),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error?.message || `${response.status} ${response.statusText}`);
+        state.selected.clear();
+        setMessage(`Discovery complete: ${body.items.length} candidates from ${body.stats.commits_scanned} commits`, "ok");
+        await load();
+      } catch (error) {
+        setMessage(`Discovery failed: ${error.message}`, "error");
+      }
+      break;
+    }
     case "generate": {
       if (window.CODEFORGE_DEMO || !state.meta?.capabilities?.pipeline) return;
       setMessage("Generating task package…");

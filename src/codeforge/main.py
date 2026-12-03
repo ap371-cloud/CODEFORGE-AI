@@ -26,6 +26,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     sync = subparsers.add_parser("sync", help="clone, pin the baseline, and analyze a catalog repository")
     sync.add_argument("repository_id", help="catalog id, for example: click")
+
+    discover = subparsers.add_parser("discover", help="mine evidence-backed candidates from pinned history")
+    discover.add_argument("repository_id", nargs="?", default="click")
+    discover.add_argument("--limit", type=int, default=25)
     return parser
 
 
@@ -56,6 +60,26 @@ def main(argv: list[str] | None = None) -> int:
         print(f"source: {', '.join(record['source_dirs']) or 'none'}")
         print(f"tests:  {', '.join(record['test_dirs']) or 'none'}")
         print(f"modules: {record['analysis']['module_count']}  functions: {record['analysis']['function_count']}")
+        return 0
+
+    if args.command == "discover":
+        from .repository import RepositoryError
+        from .service import DiscoveryNotReady, DiscoveryService
+
+        try:
+            result = DiscoveryService(settings, store).run(args.repository_id, args.limit)
+        except (DiscoveryNotReady, RepositoryError) as exc:
+            print(f"{getattr(exc, 'code', 'error')}: {exc}")
+            return 1
+        stats = result["stats"]
+        print(
+            f"scanned {stats['commits_scanned']} commits, accepted {stats['accepted']}, "
+            f"duplicates {stats['duplicates']}"
+        )
+        if stats["skipped"]:
+            print("skipped: " + ", ".join(f"{key}={value}" for key, value in stats["skipped"].items()))
+        for item in result["items"]:
+            print(f"{item['id']}  {item['difficulty']:<6}  {item['category']:<18}  {item['title']}")
         return 0
 
     if args.command == "serve":

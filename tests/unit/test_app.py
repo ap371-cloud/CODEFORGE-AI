@@ -29,6 +29,7 @@ def test_meta_has_no_fabricated_capabilities(client: TestClient) -> None:
     assert body["capabilities"] == {
         "pipeline": False,
         "repository_analysis": True,
+        "discovery": True,
         "harbor_execution": False,
     }
 
@@ -126,6 +127,12 @@ def test_corrupt_state_returns_structured_error(tmp_path: Path) -> None:
     response = client.get("/api/repositories")
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "state_corrupt"
+
+
+def test_discovery_requires_analyzed_repository(client: TestClient) -> None:
+    response = client.post("/api/discovery", json={"repository_id": "click"})
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "repository_not_ready"
 
 
 def test_static_assets_are_served(client: TestClient) -> None:

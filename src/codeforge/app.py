@@ -10,7 +10,7 @@ from . import __version__
 from .config import Settings, load_settings
 from .logging import configure_logging, get_logger
 from .repository import InvalidRepositoryUrl, RepositoryDirty, RepositoryError, UnsupportedRepository
-from .service import RepositoryService
+from .service import DiscoveryNotReady, DiscoveryService, RepositoryService
 from .state import StateCorruptError, StateStore
 
 logger = get_logger("codeforge.api")
@@ -27,16 +27,19 @@ def create_app(
     settings: Settings | None = None,
     store: StateStore | None = None,
     service: RepositoryService | None = None,
+    discovery: DiscoveryService | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     configure_logging(settings.logging, settings.project_root / "state" / "codeforge.log")
     store = store or StateStore(settings.path("data_dir") / "pipeline.json")
     service = service or RepositoryService(settings, store)
+    discovery = discovery or DiscoveryService(settings, store)
 
     app = FastAPI(title=settings.app.name, version=__version__)
     app.state.settings = settings
     app.state.store = store
     app.state.service = service
+    app.state.discovery = discovery
 
     frontend_dir = settings.project_root / "frontend"
     app.mount("/assets", StaticFiles(directory=frontend_dir / "assets"), name="assets")
@@ -73,6 +76,7 @@ def create_app(
             "capabilities": {
                 "pipeline": False,
                 "repository_analysis": True,
+                "discovery": True,
                 "harbor_execution": False,
             },
         }
@@ -97,6 +101,25 @@ def create_app(
         except RepositoryError as exc:
             return _error(exc.code, str(exc), 502)
         return JSONResponse(record)
+
+    @app.post("/api/discovery")
+    def run_discovery(payload: dict | None = Body(default=None)) -> JSONResponse:
+        payload = payload or {}
+        repository_id = payload.get("repository_id", "click")
+        if not isinstance(repository_id, str) or not repository_id.strip():
+            return _error("invalid_request", "repository_id must be a non-empty string", 400)
+        try:
+            limit = int(payload.get("limit", 25))
+        except (TypeError, ValueError):
+            return _error("invalid_request", "limit must be an integer", 400)
+        limit = max(1, min(limit, 100))
+        try:
+            result = discovery.run(repository_id.strip(), limit)
+        except DiscoveryNotReady as exc:
+            return _error(exc.code, str(exc), 409)
+        except RepositoryError as exc:
+            return _error(exc.code, str(exc), 502)
+        return JSONResponse(result)
 
     @app.get("/api/candidates")
     def candidates(

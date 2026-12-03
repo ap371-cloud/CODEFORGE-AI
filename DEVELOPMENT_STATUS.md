@@ -1,23 +1,23 @@
 # Development Status
 
-Last updated: Phase 4 complete — 2026-12-03
+Last updated: Phase 5 complete — 2026-12-03
 
 ## Current milestone
 
-Repository acquisition and analysis work end to end against the real `pallets/click` checkout. Discovery is next.
+History-grounded discovery produces 25 structurally verified candidates from 529 real commits. Task generation is next.
 
 ## Modules
 
 | Area | State | Notes |
 | --- | --- | --- |
 | Product context / design brief | Complete | `PRODUCT.md`, pinned direction, surface brief |
-| API contracts | Complete | `docs/API_CONTRACTS.md`; repository endpoints now implemented |
+| API contracts | Complete | `docs/API_CONTRACTS.md`; repository and discovery endpoints implemented |
 | Frontend pages | Complete | 8 hash-routed views in `frontend/` |
 | Frontend verification | Complete | Live-backend run: 8/8 routes, 0 console errors, no overflow at 1440px and 390px |
 | Python foundation | Complete | FastAPI app, config, models, logging, state store, CLI |
 | Repository manager | Complete | Catalog gate, clone, origin verification, detached baseline pin |
 | Repository analyzer | Complete | AST structure, source/test discovery, dependency metadata |
-| Feature discovery | Pending | History-grounded, verified candidates |
+| Feature discovery | Complete | History mining, structural checks, duplicate handling |
 | Task generator | Pending | Deterministic structured tasks |
 | Reference solution + tests | Pending | Isolated worktrees, real execution |
 | Validation engine | Pending | 8-step validation sequence |
@@ -56,6 +56,18 @@ Repository acquisition and analysis work end to end against the real `pallets/cl
 - `frontend/assets/app.js` — repository form gates on `repository_analysis`; directory cells join with commas instead of escaped `<br>`.
 - New tests for URL normalization, catalog enforcement, checkout pinning, dirty/foreign checkouts, analysis structure, syntax errors, and file limits.
 
+## Completed in Phase 5
+
+- `src/codeforge/discovery.py` — history mining over the pinned baseline, structural gates, evidence capture, difficulty/category scoring, duplicate collapsing.
+- `src/codeforge/service.py` — `DiscoveryService` runs against an analyzed repository and persists candidates into state.
+- `src/codeforge/app.py` — `POST /api/discovery`; `discovery` capability enabled; injected dispatcher for tests.
+- `src/codeforge/main.py` — `discover <repository-id> --limit N` command.
+- `src/codeforge/models.py` — candidate evidence fields, check results, base/evidence commits.
+- `frontend/assets/app.js` — Discover action calls the live endpoint; candidate detail renders evidence, checks, and base commit.
+- `docs/DISCOVERY.md` — filters, scoring, stats, and limits.
+- Real run: 529 commits scanned, 25 accepted, 1 duplicate collapsed; skips: 309 no source, 89 no test, 16 too large/deletion-only, 12 excluded subjects, 3 too small.
+- New tests for history parsing, structural rejection, dedupe ordering, and capability wiring.
+
 ## Real repository facts
 
 - Clone: `https://github.com/pallets/click` at `08b803cf32ceb2ae6a772c62d5da42757a897d44` (`Python 3.11 cleanups (#3921)`, 2026-11-16).
@@ -74,12 +86,13 @@ Repository acquisition and analysis work end to end against the real `pallets/cl
 
 ## Latest successful verification
 
-- `python -m pytest -q` → 34 passed, 1 third-party deprecation warning.
+- `python -m pytest -q` → 37 passed, 1 third-party deprecation warning.
 - `python -m codeforge.main sync click` → pinned SHA above, real directory and module counts.
-- Live API on `http://127.0.0.1:8002/`: `POST /api/repositories` with the click URL returned `analyzed`; unsupported URL returned `400 unsupported_repository`.
-- Live UI on the same server: repository table shows the real SHA, comma-separated source/test directories, `0 detected` dependencies; form submission returned `Repository registered`; 0 console errors.
+- `python -m codeforge.main discover click --limit 25` → 529 commits scanned, 25 accepted, 1 duplicate; skip breakdown recorded in `docs/DISCOVERY.md`.
+- Live API on `http://127.0.0.1:8002/`: `POST /api/repositories` with the click URL returned `analyzed`; unsupported URL returned `400 unsupported_repository`; `POST /api/discovery` returned the same 25 candidates.
+- Live UI on the same server: repository table shows the real SHA, comma-separated source/test directories, `0 detected` dependencies; form submission returned `Repository registered`; Discover rendered live candidates; 0 console errors.
 - Route and viewport regression: 8/8 routes loaded, no horizontal overflow at 1440px or 390px.
 
 ## Next milestone
 
-Phase 5: history-grounded feature discovery. Mine real commits from the pinned baseline, extract changed-file and behaviour evidence, reject duplicates and already-solved candidates, and verify each surviving candidate against the baseline implementation and tests.
+Phase 6: deterministic task generation. Turn selected discovery candidates into structured tasks — instruction text, requirement list, acceptance criteria, test hints — grounded in the evidence commit and its parent baseline. No reference solution or validation claim until the isolated-worktree extraction and execution stages exist.

@@ -33,6 +33,36 @@ class RepositoryDirty(RepositoryError):
     code = "repository_dirty"
 
 
+def run_git(
+    args: list[str],
+    cwd: Path | None = None,
+    timeout: int = 300,
+) -> str:
+    command = ["git", *args]
+    try:
+        result = subprocess.run(
+            command,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise GitFailed("git executable not found on PATH") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise GitFailed(f"git timed out after {exc.timeout}s: {' '.join(command)}") from exc
+
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip().splitlines()
+        message = detail[-1] if detail else f"exit code {result.returncode}"
+        raise GitFailed(f"{' '.join(command)} failed: {message}")
+    return result.stdout.strip()
+
+
 @dataclass(frozen=True)
 class Checkout:
     entry: RepositoryEntry
@@ -146,26 +176,4 @@ class RepositoryManager:
         cwd: Path | None = None,
         timeout: int | None = None,
     ) -> str:
-        command = ["git", *args]
-        try:
-            result = subprocess.run(
-                command,
-                cwd=cwd,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=timeout or self.settings.execution.timeout_sec,
-                env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-                check=False,
-            )
-        except FileNotFoundError as exc:
-            raise GitFailed("git executable not found on PATH") from exc
-        except subprocess.TimeoutExpired as exc:
-            raise GitFailed(f"git timed out after {exc.timeout}s: {' '.join(command)}") from exc
-
-        if result.returncode != 0:
-            detail = (result.stderr or result.stdout).strip().splitlines()
-            message = detail[-1] if detail else f"exit code {result.returncode}"
-            raise GitFailed(f"{' '.join(command)} failed: {message}")
-        return result.stdout.strip()
+        return run_git(args, cwd, timeout or self.settings.execution.timeout_sec)

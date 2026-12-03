@@ -26,12 +26,13 @@ These contracts are written before endpoint implementation. The frontend prototy
   "capabilities": {
     "pipeline": false,
     "repository_analysis": true,
+    "discovery": true,
     "harbor_execution": false
   }
 }
 ```
 
-Capabilities report what is implemented in this build. `repository_analysis` is true because clone, baseline pinning, and AST analysis are real; `pipeline` stays false until discovery and generation exist.
+Capabilities report what is implemented in this build. `repository_analysis` and `discovery` are true because clone, baseline pinning, AST analysis, and history mining are real; `pipeline` stays false until generation and validation exist.
 
 ### Repository
 
@@ -111,13 +112,57 @@ Counts include test and example modules; the `source_*` fields exclude test file
       "category": string,
       "difficulty": "easy|medium|hard",
       "evidence_commit": string,
+      "base_commit": string,
       "duplicate_of": null,
+      "evidence_paths": string[],
+      "evidence": {
+        "commit_date": string,
+        "subject": string,
+        "source_files": string[],
+        "test_files": string[],
+        "source_additions": number,
+        "source_deletions": number,
+        "test_additions": number,
+        "test_deletions": number,
+        "source_churn": number,
+        "test_churn": number
+      },
+      "checks": [{ "name": string, "passed": boolean, "detail": string }],
       "selection_state": "unselected|selected"
     }
   ],
   "source": "pipeline"
 }
 ```
+
+`evidence_commit` is the real commit that introduced the tested behaviour, and `base_commit` is its parent, i.e. the baseline a generated task would start from. `evidence_paths` lists the changed production and test files. `checks` records the structural checks that passed before the candidate was accepted.
+
+### Discovery
+
+`POST /api/discovery` body: `{ "repository_id": "click", "limit": 25 }`. `limit` is clamped to 1–100 and defaults to 25. The repository must already be registered and analyzed.
+
+Discovery runs synchronously: it verifies the pinned checkout, re-analyzes the tree, walks the baseline history, and replaces that repository's candidate set. Response:
+
+```json
+{
+  "items": [ ...candidate objects... ],
+  "stats": {
+    "commits_scanned": 529,
+    "accepted": 25,
+    "duplicates": 1,
+    "skipped": {
+      "no_source_change": 309,
+      "no_test_change": 89,
+      "excluded_message": 12,
+      "too_large_or_deletion_only": 16,
+      "too_small": 3
+    }
+  },
+  "source": "pipeline"
+}
+```
+
+Unknown or unanalyzed repository returns `409 repository_not_ready`. Git failures return `502 git_failed`.
 
 `POST /api/candidates/selection` body: `{ "ids": string[] }`. Response: `{ "selected": string[] }`.
 

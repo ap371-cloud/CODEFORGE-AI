@@ -20,6 +20,11 @@
 - `docs/REPOSITORY_ANALYSIS.md` with acquisition and analysis rules.
 - 21 unit tests covering config, logging, state, and API behaviour.
 - 13 unit tests covering repository safety and analyzer behaviour.
+- History-grounded discovery: `discover_candidates()` mines the pinned baseline, applies structural gates, scores difficulty/category, and collapses duplicates.
+- `POST /api/discovery` and `codeforge discover <repository-id> --limit N`; `discovery` capability enabled.
+- Discovery UI action with live candidate table, evidence commits, check results, and skip breakdown.
+- `docs/DISCOVERY.md` documenting filters, scoring, the real 529-commit run, and structural-only verification limits.
+- 3 unit tests covering history parsing, structural rejection, and duplicate ordering (37 total).
 
 ### Changed
 - Raised dim text contrast and minimum small-type size after Impeccable detector findings.
@@ -27,6 +32,7 @@
 - Unimplemented write endpoints now return explicit `501 not_implemented` instead of pretending success.
 - Repository form gates on the real `repository_analysis` capability instead of the umbrella `pipeline` flag.
 - `config/repository.yaml` pins `pallets/click` at `08b803cf32ceb2ae6a772c62d5da42757a897d44`.
+- Bumped the frontend cache-bust token to `v=0.1.2` for the discovery UI changes.
 
 ### Fixed
 - Demo banner stayed visible because `[hidden]` lost to a more specific display rule.

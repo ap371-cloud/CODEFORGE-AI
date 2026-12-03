@@ -47,8 +47,11 @@ class CandidateRecord(BaseModel):
     category: str
     difficulty: Literal["easy", "medium", "hard"]
     evidence_commit: str
+    base_commit: str | None = None
     duplicate_of: str | None = None
     evidence_paths: list[str] = Field(default_factory=list)
+    evidence: dict = Field(default_factory=dict)
+    checks: list[dict] = Field(default_factory=list)
     rejected_reason: str | None = None
 
 
