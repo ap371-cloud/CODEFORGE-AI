@@ -46,7 +46,7 @@ class TestExecutionService:
             for record in current["tasks"]:
                 if record.get("id") == task_id:
                     record["execution_status"] = result["status"]
-                    record["status"] = "validated" if result["status"] == "passed" else "generated"
+                    # A reference-test pass is only one validation gate; do not mark the task validated.
 
         self.store.update(persist)
         return result
