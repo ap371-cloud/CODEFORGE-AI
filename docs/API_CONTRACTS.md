@@ -27,12 +27,13 @@ These contracts are written before endpoint implementation. The frontend prototy
     "pipeline": false,
     "repository_analysis": true,
     "discovery": true,
+    "task_generation": true,
     "harbor_execution": false
   }
 }
 ```
 
-Capabilities report what is implemented in this build. `repository_analysis` and `discovery` are true because clone, baseline pinning, AST analysis, and history mining are real; `pipeline` stays false until generation and validation exist.
+Capabilities report what is implemented in this build. `repository_analysis`, `discovery`, and `task_generation` are true because clone, baseline pinning, AST analysis, history mining, and deterministic task construction are real; `pipeline` stays false until reference solutions and validation exist.
 
 ### Repository
 
@@ -174,21 +175,41 @@ Unknown or unanalyzed repository returns `409 repository_not_ready`. Git failure
 {
   "items": [
     {
-      "id": "task_001",
+      "id": "task_34e513b402",
       "title": string,
       "status": "draft|generated|validated|failed",
+      "repository_id": "click",
+      "candidate_id": "cand_34e513b402",
       "baseline_commit": string,
+      "evidence_commit": string,
+      "category": string,
+      "difficulty": "easy|medium|hard",
       "requirements": string[],
       "acceptance_criteria": string[],
+      "constraints": string[],
+      "expected_behaviour": string,
       "instruction": string,
-      "changed_files": string[]
+      "technical_context": string[],
+      "changed_files": string[],
+      "test_files": string[],
+      "generated_at": string
     }
   ],
   "source": "pipeline"
 }
 ```
 
-`POST /api/tasks/generate` body: `{ "candidate_ids": string[] }`. Response: task objects. Generation is disabled until the backend endpoint exists.
+`POST /api/tasks/generate` body: `{ "repository_id": "click", "candidate_ids": string[] }`. `candidate_ids` must be non-empty and contain known candidate ids. Generation is deterministic and idempotent per candidate: an existing task for the same candidate is replaced, and its validation/test records are cleared.
+
+| Case | Status | `error.code` |
+| --- | --- | --- |
+| Empty or malformed `candidate_ids` | 400 | `invalid_request` |
+| Repository not analyzed | 409 | `repository_not_ready` |
+| Unknown candidate id | 404 | `candidate_not_found` (`details.missing`) |
+| No candidates discovered yet | 409 | `no_candidates` |
+| Git read failure | 502 | `git_failed` |
+
+Response: `{ "items": [ ...task objects... ], "source": "pipeline" }`. Generation does not execute tests and never sets `status: "validated"`.
 
 ### Validation and Harbor
 

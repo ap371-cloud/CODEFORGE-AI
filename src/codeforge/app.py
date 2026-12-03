@@ -10,7 +10,15 @@ from . import __version__
 from .config import Settings, load_settings
 from .logging import configure_logging, get_logger
 from .repository import InvalidRepositoryUrl, RepositoryDirty, RepositoryError, UnsupportedRepository
-from .service import DiscoveryNotReady, DiscoveryService, RepositoryService
+from .service import (
+    DiscoveryNotReady,
+    DiscoveryService,
+    GenerationNotReady,
+    NoCandidates,
+    RepositoryService,
+    TaskGenerationService,
+    UnknownCandidates,
+)
 from .state import StateCorruptError, StateStore
 
 logger = get_logger("codeforge.api")
@@ -28,18 +36,21 @@ def create_app(
     store: StateStore | None = None,
     service: RepositoryService | None = None,
     discovery: DiscoveryService | None = None,
+    generation: TaskGenerationService | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     configure_logging(settings.logging, settings.project_root / "state" / "codeforge.log")
     store = store or StateStore(settings.path("data_dir") / "pipeline.json")
     service = service or RepositoryService(settings, store)
     discovery = discovery or DiscoveryService(settings, store)
+    generation = generation or TaskGenerationService(settings, store)
 
     app = FastAPI(title=settings.app.name, version=__version__)
     app.state.settings = settings
     app.state.store = store
     app.state.service = service
     app.state.discovery = discovery
+    app.state.generation = generation
 
     frontend_dir = settings.project_root / "frontend"
     app.mount("/assets", StaticFiles(directory=frontend_dir / "assets"), name="assets")
@@ -77,6 +88,7 @@ def create_app(
                 "pipeline": False,
                 "repository_analysis": True,
                 "discovery": True,
+                "task_generation": True,
                 "harbor_execution": False,
             },
         }
@@ -146,12 +158,29 @@ def create_app(
         return {"items": store.load()["tasks"], "source": "pipeline"}
 
     @app.post("/api/tasks/generate")
-    def generate_tasks() -> JSONResponse:
-        return _error(
-            "not_implemented",
-            "Task generation is implemented after repository analysis, not yet in this build.",
-            501,
-        )
+    def generate_tasks(payload: dict | None = Body(default=None)) -> JSONResponse:
+        payload = payload or {}
+        repository_id = payload.get("repository_id", "click")
+        if not isinstance(repository_id, str) or not repository_id.strip():
+            return _error("invalid_request", "repository_id must be a non-empty string", 400)
+        candidate_ids = payload.get("candidate_ids")
+        if (
+            not isinstance(candidate_ids, list)
+            or not candidate_ids
+            or not all(isinstance(item, str) and item.strip() for item in candidate_ids)
+        ):
+            return _error("invalid_request", "candidate_ids must be a non-empty list of strings", 400)
+        try:
+            result = generation.run(repository_id.strip(), [item.strip() for item in candidate_ids])
+        except GenerationNotReady as exc:
+            return _error(exc.code, str(exc), 409)
+        except UnknownCandidates as exc:
+            return _error(exc.code, str(exc), 404, {"missing": exc.ids})
+        except NoCandidates as exc:
+            return _error(exc.code, str(exc), 409)
+        except RepositoryError as exc:
+            return _error(exc.code, str(exc), 502)
+        return JSONResponse(result)
 
     @app.get("/api/validation/{task_id}")
     def validation(task_id: str) -> dict:

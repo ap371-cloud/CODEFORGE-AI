@@ -1,24 +1,24 @@
 # Development Status
 
-Last updated: Phase 5 complete — 2026-12-03
+Last updated: Phase 6 complete — 2026-12-03
 
 ## Current milestone
 
-History-grounded discovery produces 25 structurally verified candidates from 529 real commits. Task generation is next.
+All 25 discovered candidates are now generated tasks grounded in their evidence diffs. Reference-solution extraction and independent tests are next.
 
 ## Modules
 
 | Area | State | Notes |
 | --- | --- | --- |
 | Product context / design brief | Complete | `PRODUCT.md`, pinned direction, surface brief |
-| API contracts | Complete | `docs/API_CONTRACTS.md`; repository and discovery endpoints implemented |
+| API contracts | Complete | `docs/API_CONTRACTS.md`; repository, discovery, generation endpoints implemented |
 | Frontend pages | Complete | 8 hash-routed views in `frontend/` |
 | Frontend verification | Complete | Live-backend run: 8/8 routes, 0 console errors, no overflow at 1440px and 390px |
 | Python foundation | Complete | FastAPI app, config, models, logging, state store, CLI |
 | Repository manager | Complete | Catalog gate, clone, origin verification, detached baseline pin |
 | Repository analyzer | Complete | AST structure, source/test discovery, dependency metadata |
 | Feature discovery | Complete | History mining, structural checks, duplicate handling |
-| Task generator | Pending | Deterministic structured tasks |
+| Task generator | Complete | Deterministic requirements and acceptance criteria from evidence diffs |
 | Reference solution + tests | Pending | Isolated worktrees, real execution |
 | Validation engine | Pending | 8-step validation sequence |
 | Harbor v0.25.0 integration | Pending | CLI pin + lint; execution blocked by missing Docker/WSL |
@@ -68,6 +68,18 @@ History-grounded discovery produces 25 structurally verified candidates from 529
 - Real run: 529 commits scanned, 25 accepted, 1 duplicate collapsed; skips: 309 no source, 89 no test, 16 too large/deletion-only, 12 excluded subjects, 3 too small.
 - New tests for history parsing, structural rejection, dedupe ordering, and capability wiring.
 
+## Completed in Phase 6
+
+- `src/codeforge/generation.py` — deterministic task construction from the evidence diff: symbol-level requirements, named test acceptance criteria, constraints, instruction, technical context.
+- `src/codeforge/service.py` — `TaskGenerationService` selects candidates, verifies the pinned checkout, builds tasks, and replaces stale task/validation/test records per candidate.
+- `src/codeforge/app.py` — `POST /api/tasks/generate`; `task_generation` capability enabled; explicit `400/404/409/502` errors.
+- `src/codeforge/main.py` — `generate <repository-id> --candidate ID... --limit N` command.
+- `src/codeforge/models.py` — task provenance (`evidence_commit`), `test_files`, category/difficulty, `generated_at`.
+- `frontend/assets/app.js` — generation gates on `task_generation`, lists stored tasks, previews real requirements/criteria/instruction, and reports generated counts.
+- `docs/GENERATION.md` — derivation rules, API/CLI contract, real run facts, limits.
+- Real run: 25 candidates → 25 tasks, all `generated`; 23 tasks carry at least one named test in acceptance criteria; no instruction contains the evidence SHA.
+- New tests for diff-derived requirements, named test criteria, evidence-SHA containment, determinism, and API generation wiring.
+
 ## Real repository facts
 
 - Clone: `https://github.com/pallets/click` at `08b803cf32ceb2ae6a772c62d5da42757a897d44` (`Python 3.11 cleanups (#3921)`, 2026-11-16).
@@ -86,13 +98,14 @@ History-grounded discovery produces 25 structurally verified candidates from 529
 
 ## Latest successful verification
 
-- `python -m pytest -q` → 37 passed, 1 third-party deprecation warning.
+- `python -m pytest -q` → 42 passed, 1 third-party deprecation warning.
 - `python -m codeforge.main sync click` → pinned SHA above, real directory and module counts.
 - `python -m codeforge.main discover click --limit 25` → 529 commits scanned, 25 accepted, 1 duplicate; skip breakdown recorded in `docs/DISCOVERY.md`.
-- Live API on `http://127.0.0.1:8002/`: `POST /api/repositories` with the click URL returned `analyzed`; unsupported URL returned `400 unsupported_repository`; `POST /api/discovery` returned the same 25 candidates.
-- Live UI on the same server: repository table shows the real SHA, comma-separated source/test directories, `0 detected` dependencies; form submission returned `Repository registered`; Discover rendered live candidates; 0 console errors.
+- `python -m codeforge.main generate click` → 25 tasks, all `generated`; 15 use the hunk-owner fallback where the diff changes no definition.
+- Live API on `http://127.0.0.1:8002/`: `POST /api/repositories` with the click URL returned `analyzed`; unsupported URL returned `400 unsupported_repository`; `POST /api/discovery` returned the same 25 candidates; `POST /api/tasks/generate` returned a task for the selected candidate.
+- Live UI on the same server: repository table shows the real SHA, comma-separated source/test directories, `0 detected` dependencies; form submission returned `Repository registered`; Discover rendered live candidates; selecting a candidate and generating moved the task count 3 → 4 with status `Generated 1 task(s)`; 0 console errors.
 - Route and viewport regression: 8/8 routes loaded, no horizontal overflow at 1440px or 390px.
 
 ## Next milestone
 
-Phase 6: deterministic task generation. Turn selected discovery candidates into structured tasks — instruction text, requirement list, acceptance criteria, test hints — grounded in the evidence commit and its parent baseline. No reference solution or validation claim until the isolated-worktree extraction and execution stages exist.
+Phase 7: reference solution and independent test extraction. Use an isolated worktree to materialise the evidence diff, split feature/regression/negative tests without copying the patch into the instruction, and record real execution evidence. Harbor packaging stays after validation exists.

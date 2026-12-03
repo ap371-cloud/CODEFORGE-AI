@@ -30,6 +30,11 @@ def build_parser() -> argparse.ArgumentParser:
     discover = subparsers.add_parser("discover", help="mine evidence-backed candidates from pinned history")
     discover.add_argument("repository_id", nargs="?", default="click")
     discover.add_argument("--limit", type=int, default=25)
+
+    generate = subparsers.add_parser("generate", help="turn selected candidates into structured tasks")
+    generate.add_argument("repository_id", nargs="?", default="click")
+    generate.add_argument("--candidate", action="append", dest="candidates", help="candidate id; repeatable")
+    generate.add_argument("--limit", type=int, default=None, help="generate at most N candidates")
     return parser
 
 
@@ -80,6 +85,27 @@ def main(argv: list[str] | None = None) -> int:
             print("skipped: " + ", ".join(f"{key}={value}" for key, value in stats["skipped"].items()))
         for item in result["items"]:
             print(f"{item['id']}  {item['difficulty']:<6}  {item['category']:<18}  {item['title']}")
+        return 0
+
+    if args.command == "generate":
+        from .repository import RepositoryError
+        from .service import (
+            GenerationNotReady,
+            NoCandidates,
+            TaskGenerationService,
+            UnknownCandidates,
+        )
+
+        try:
+            result = TaskGenerationService(settings, store).run(
+                args.repository_id, args.candidates, args.limit
+            )
+        except (GenerationNotReady, NoCandidates, UnknownCandidates, RepositoryError) as exc:
+            print(f"{getattr(exc, 'code', 'error')}: {exc}")
+            return 1
+        for item in result["items"]:
+            print(f"{item['id']}  {item['difficulty']:<6}  {item['category']:<18}  {item['title']}")
+        print(f"generated {len(result['items'])} task(s)")
         return 0
 
     if args.command == "serve":

@@ -158,7 +158,8 @@ def _deduplicate(collected: list[tuple[str, int, dict]], limit: int, stats: Disc
     earliest: dict[str, tuple[int, dict]] = {}
     for fingerprint, timestamp, candidate in collected:
         current = earliest.get(fingerprint)
-        if current is None or timestamp < current[0]:
+        # git log is newest-first, so on equal second the later entry is the older commit.
+        if current is None or timestamp <= current[0]:
             earliest[fingerprint] = (timestamp, candidate)
     stats.duplicates = len(collected) - len(earliest)
     keep = {id(candidate) for _, candidate in earliest.values()}

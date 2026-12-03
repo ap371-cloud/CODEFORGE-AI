@@ -25,6 +25,11 @@
 - Discovery UI action with live candidate table, evidence commits, check results, and skip breakdown.
 - `docs/DISCOVERY.md` documenting filters, scoring, the real 529-commit run, and structural-only verification limits.
 - 3 unit tests covering history parsing, structural rejection, and duplicate ordering (37 total).
+- Deterministic task generation from evidence diffs: symbol-level requirements, named test acceptance criteria, constraints, instruction, and technical context.
+- `POST /api/tasks/generate` and `codeforge generate <repository-id> --candidate ID... --limit N`; `task_generation` capability enabled.
+- Generation UI lists stored tasks, previews real requirements/criteria/instruction, and reports generated counts from the live endpoint.
+- `docs/GENERATION.md` with derivation rules, API/CLI contract, and the real 25-candidate run.
+- 5 unit tests covering diff-derived requirements, test criteria, evidence-SHA containment, determinism, and API generation wiring (42 total).
 
 ### Changed
 - Raised dim text contrast and minimum small-type size after Impeccable detector findings.
@@ -33,6 +38,10 @@
 - Repository form gates on the real `repository_analysis` capability instead of the umbrella `pipeline` flag.
 - `config/repository.yaml` pins `pallets/click` at `08b803cf32ceb2ae6a772c62d5da42757a897d44`.
 - Bumped the frontend cache-bust token to `v=0.1.2` for the discovery UI changes.
+- Bumped the frontend cache-bust token to `v=0.1.3` for the generation UI changes.
+- Generation is gated on `task_generation` instead of the umbrella `pipeline` flag.
+- Task records now retain evidence commit, test files, category, difficulty, and generation time.
+- Duplicate discovery commits with equal timestamps now prefer the older log entry deterministically.
 
 ### Fixed
 - Demo banner stayed visible because `[hidden]` lost to a more specific display rule.

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from .analysis import analyze_repository
 from .config import Settings
 from .discovery import discover_candidates
+from .generation import build_task
 from .logging import get_logger
 from .models import RepositoryRecord
 from .repository import RepositoryManager
@@ -16,6 +17,22 @@ logger = get_logger("codeforge.service")
 
 class DiscoveryNotReady(Exception):
     code = "repository_not_ready"
+
+
+class GenerationNotReady(Exception):
+    code = "repository_not_ready"
+
+
+class UnknownCandidates(Exception):
+    code = "candidate_not_found"
+
+    def __init__(self, ids: list[str]):
+        self.ids = ids
+        super().__init__(f"Unknown candidate ids: {', '.join(ids)}")
+
+
+class NoCandidates(Exception):
+    code = "no_candidates"
 
 
 class RepositoryService:
@@ -131,6 +148,73 @@ def _repository_record(state: dict, repository_id: str) -> dict | None:
         if record.get("id") == repository_id:
             return record
     return None
+
+
+class TaskGenerationService:
+    def __init__(self, settings: Settings, store: StateStore, manager: RepositoryManager | None = None):
+        self.settings = settings
+        self.store = store
+        self.manager = manager or RepositoryManager(settings)
+        self._lock = threading.Lock()
+
+    def run(
+        self,
+        repository_id: str,
+        candidate_ids: list[str] | None = None,
+        limit: int | None = None,
+    ) -> dict:
+        with self._lock:
+            state = self.store.load()
+            record = _repository_record(state, repository_id)
+            if record is None or record.get("analysis_status") != "analyzed":
+                raise GenerationNotReady(
+                    f"{repository_id} is not analyzed yet. Register it before generating tasks."
+                )
+
+            available = {
+                item["id"]: item
+                for item in state["candidates"]
+                if item.get("repository_id") == repository_id and not item.get("duplicate_of")
+            }
+            if candidate_ids:
+                missing = [item for item in candidate_ids if item not in available]
+                if missing:
+                    raise UnknownCandidates(missing)
+                selected = [available[item] for item in dict.fromkeys(candidate_ids)]
+            else:
+                selected = list(available.values())
+
+            if limit is not None:
+                selected = selected[:limit]
+            if not selected:
+                raise NoCandidates(f"No candidates available for {repository_id}. Run discovery first.")
+
+            entry = self.manager.entry_for_id(repository_id)
+            checkout = self.manager.checkout(entry)
+            tasks = [build_task(checkout.path, item, record) for item in selected]
+            self.store.update(lambda current: _replace_tasks(current, tasks))
+
+        logger.info(
+            "tasks generated",
+            extra={
+                "context": {
+                    "repository": repository_id,
+                    "tasks": len(tasks),
+                    "candidates": len(selected),
+                }
+            },
+        )
+        return {"items": tasks, "source": "pipeline"}
+
+
+def _replace_tasks(state: dict, tasks: list[dict]) -> None:
+    replaced = {task["candidate_id"] for task in tasks}
+    state["tasks"] = [item for item in state["tasks"] if item.get("candidate_id") not in replaced]
+    state["tasks"].extend(tasks)
+    stale = {task["id"] for task in tasks}
+    for task_id in stale:
+        state["validation"].pop(task_id, None)
+        state["tests"].pop(task_id, None)
 
 
 def _replace_candidates(state: dict, repository_id: str, candidates: list[dict]) -> None:

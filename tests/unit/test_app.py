@@ -30,6 +30,7 @@ def test_meta_has_no_fabricated_capabilities(client: TestClient) -> None:
         "pipeline": False,
         "repository_analysis": True,
         "discovery": True,
+        "task_generation": True,
         "harbor_execution": False,
     }
 
@@ -47,10 +48,10 @@ def test_collections_start_empty(client: TestClient) -> None:
         assert body["source"] == "pipeline"
 
 
-def test_not_implemented_endpoints_are_explicit(client: TestClient) -> None:
+def test_invalid_writes_are_explicit(client: TestClient) -> None:
     response = client.post("/api/tasks/generate", json={})
-    assert response.status_code == 501
-    assert response.json()["error"]["code"] == "not_implemented"
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_request"
 
     response = client.post("/api/repositories", json={})
     assert response.status_code == 400
@@ -133,6 +134,49 @@ def test_discovery_requires_analyzed_repository(client: TestClient) -> None:
     response = client.post("/api/discovery", json={"repository_id": "click"})
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "repository_not_ready"
+
+
+def test_generation_requires_analyzed_repository(client: TestClient) -> None:
+    response = client.post(
+        "/api/tasks/generate",
+        json={"repository_id": "click", "candidate_ids": ["cand_1"]},
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "repository_not_ready"
+
+
+def test_generation_returns_service_tasks(tmp_path: Path) -> None:
+    task = {
+        "id": "task_1",
+        "title": "Fix greeting",
+        "status": "generated",
+        "repository_id": "click",
+        "candidate_id": "cand_1",
+        "baseline_commit": "b" * 40,
+    }
+
+    class StubGeneration:
+        def run(self, repository_id: str, candidate_ids: list[str], limit=None) -> dict:
+            assert repository_id == "click"
+            assert candidate_ids == ["cand_1"]
+            return {"items": [task], "source": "pipeline"}
+
+    settings = load_settings()
+    app_settings = settings.app.model_copy(update={"data_dir": str(tmp_path / "state")})
+    scoped = settings.model_copy(update={"app": app_settings})
+    client = TestClient(
+        create_app(
+            settings=scoped,
+            store=StateStore(tmp_path / "state" / "pipeline.json"),
+            generation=StubGeneration(),
+        )
+    )
+    response = client.post(
+        "/api/tasks/generate",
+        json={"repository_id": "click", "candidate_ids": ["cand_1"]},
+    )
+    assert response.status_code == 200
+    assert response.json()["items"][0]["id"] == "task_1"
 
 
 def test_static_assets_are_served(client: TestClient) -> None:

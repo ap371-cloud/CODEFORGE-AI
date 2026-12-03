@@ -62,6 +62,9 @@ class TaskRecord(BaseModel):
     repository_id: str
     candidate_id: str
     baseline_commit: str
+    evidence_commit: str = ""
+    category: str = ""
+    difficulty: str = ""
     requirements: list[str] = Field(default_factory=list)
     acceptance_criteria: list[str] = Field(default_factory=list)
     constraints: list[str] = Field(default_factory=list)
@@ -69,6 +72,8 @@ class TaskRecord(BaseModel):
     instruction: str = ""
     technical_context: list[str] = Field(default_factory=list)
     changed_files: list[str] = Field(default_factory=list)
+    test_files: list[str] = Field(default_factory=list)
+    generated_at: datetime | None = None
 
 
 class ValidationStep(BaseModel):

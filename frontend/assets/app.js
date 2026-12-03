@@ -112,7 +112,7 @@ function sampleData() {
   };
 
   return {
-    meta: { product: "CodeForge AI", version: "0.1.0", harbor_version: "0.25.0", demo_mode: true, capabilities: { pipeline: false, harbor_execution: false } },
+    meta: { product: "CodeForge AI", version: "0.1.0", harbor_version: "0.25.0", demo_mode: true, capabilities: { pipeline: false, task_generation: false, harbor_execution: false } },
     repositories: { items: [repo], source: "sample" },
     candidates: { items: candidates, source: "sample" },
     tasks: { items: tasks, source: "sample" },
@@ -446,12 +446,21 @@ function renderDiscovery() {
 
 function renderGeneration() {
   const selected = candidates().filter((item) => state.selected.has(item.id));
-  const task = tasks()[0];
-  const canGenerate = Boolean(state.meta?.capabilities?.pipeline) && selected.length > 0;
+  const allTasks = tasks();
+  const task = allTasks[0];
+  const canGenerate = Boolean(state.meta?.capabilities?.task_generation) && selected.length > 0;
+  const gateHint = state.meta?.capabilities?.task_generation
+    ? "Select at least one candidate"
+    : "Task generation is not available in this build";
   return `${pageHead("Task Generation", "Requirements are deterministic projections of verified candidate evidence, not reworded copies.")}
     <div class="two-col">
       <div class="stack">
-        <section class="panel"><div class="panel-head"><div><h3>Selected candidates</h3><p>${selected.length} queued for generation</p></div><button class="btn btn-primary" data-action="generate" ${canGenerate ? "" : "disabled aria-disabled=true title='Backend generation is not connected'"}>Generate task package</button></div>
+        <section class="panel"><div class="panel-head"><div><h3>Generated tasks</h3><p>${allTasks.length} task(s) stored</p></div></div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Title</th><th>Status</th></tr></thead><tbody>
+            ${allTasks.length ? allTasks.map((item) => `<tr><td class="mono">${esc(item.id)}</td><td class="primary-cell">${esc(item.title)}</td><td>${badge(item.status || "generated")}</td></tr>`).join("") : `<tr><td colspan="3">${emptyState("No tasks generated", "Select candidates and run generation to create structured tasks.")}</td></tr>`}
+          </tbody></table></div>
+        </section>
+        <section class="panel"><div class="panel-head"><div><h3>Selected candidates</h3><p>${selected.length} queued for generation</p></div><button class="btn btn-primary" data-action="generate" ${canGenerate ? "" : `disabled aria-disabled=true title='${gateHint}'`}>Generate task package</button></div>
           <div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Title</th><th>Evidence</th></tr></thead><tbody>
             ${selected.length ? selected.map((item) => `<tr><td class="mono">${esc(item.id)}</td><td class="primary-cell">${esc(item.title)}</td><td class="mono">${esc(item.evidence_commit)}</td></tr>`).join("") : `<tr><td colspan="3">${emptyState("No candidates selected", "Select candidates in Task Discovery.")}</td></tr>`}
           </tbody></table></div>
@@ -656,16 +665,20 @@ async function handleAction(event) {
       break;
     }
     case "generate": {
-      if (window.CODEFORGE_DEMO || !state.meta?.capabilities?.pipeline) return;
-      setMessage("Generating task package…");
+      if (window.CODEFORGE_DEMO || !state.meta?.capabilities?.task_generation) return;
+      const selectedIds = [...state.selected];
+      if (!selectedIds.length) return;
+      setMessage("Generating tasks from evidence…");
       try {
         const response = await fetch("/api/tasks/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ candidate_ids: [...state.selected] }),
+          body: JSON.stringify({ candidate_ids: selectedIds }),
         });
-        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-        setMessage("Task package generated", "ok");
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error?.message || `${response.status} ${response.statusText}`);
+        state.selected.clear();
+        setMessage(`Generated ${body.items.length} task(s)`, "ok");
         await load();
       } catch (error) {
         setMessage(`Generation failed: ${error.message}`, "error");
