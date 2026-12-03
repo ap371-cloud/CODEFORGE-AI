@@ -15,9 +15,16 @@ from .service import (
     DiscoveryService,
     GenerationNotReady,
     NoCandidates,
+    ReferenceService,
     RepositoryService,
     TaskGenerationService,
+    TaskNotFound,
     UnknownCandidates,
+)
+from .solutions import (
+    ReferenceArtifactMissing,
+    ReferenceNotFound,
+    ReferenceUnavailable,
 )
 from .state import StateCorruptError, StateStore
 
@@ -37,6 +44,7 @@ def create_app(
     service: RepositoryService | None = None,
     discovery: DiscoveryService | None = None,
     generation: TaskGenerationService | None = None,
+    reference: ReferenceService | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     configure_logging(settings.logging, settings.project_root / "state" / "codeforge.log")
@@ -44,6 +52,7 @@ def create_app(
     service = service or RepositoryService(settings, store)
     discovery = discovery or DiscoveryService(settings, store)
     generation = generation or TaskGenerationService(settings, store)
+    reference = reference or ReferenceService(settings, store)
 
     app = FastAPI(title=settings.app.name, version=__version__)
     app.state.settings = settings
@@ -51,6 +60,7 @@ def create_app(
     app.state.service = service
     app.state.discovery = discovery
     app.state.generation = generation
+    app.state.reference = reference
 
     frontend_dir = settings.project_root / "frontend"
     app.mount("/assets", StaticFiles(directory=frontend_dir / "assets"), name="assets")
@@ -89,6 +99,7 @@ def create_app(
                 "repository_analysis": True,
                 "discovery": True,
                 "task_generation": True,
+                "reference_solutions": True,
                 "harbor_execution": False,
             },
         }
@@ -181,6 +192,28 @@ def create_app(
         except RepositoryError as exc:
             return _error(exc.code, str(exc), 502)
         return JSONResponse(result)
+
+    @app.get("/api/tasks/{task_id}/reference")
+    def get_reference(task_id: str) -> JSONResponse:
+        try:
+            return JSONResponse(reference.get(task_id))
+        except ReferenceNotFound as exc:
+            return _error(exc.code, str(exc), 404)
+        except ReferenceArtifactMissing as exc:
+            return _error(exc.code, str(exc), 500)
+
+    @app.post("/api/tasks/{task_id}/reference")
+    def extract_reference(task_id: str) -> JSONResponse:
+        try:
+            return JSONResponse(reference.extract(task_id))
+        except TaskNotFound as exc:
+            return _error(exc.code, str(exc), 404)
+        except ReferenceUnavailable as exc:
+            return _error(exc.code, str(exc), 409)
+        except ReferenceArtifactMissing as exc:
+            return _error(exc.code, str(exc), 500)
+        except RepositoryError as exc:
+            return _error(exc.code, str(exc), 502)
 
     @app.get("/api/validation/{task_id}")
     def validation(task_id: str) -> dict:

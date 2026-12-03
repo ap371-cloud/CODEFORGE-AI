@@ -31,6 +31,10 @@ const state = {
   query: "",
   category: "all",
   testTab: "feature",
+  taskId: null,
+  reference: null,
+  referenceError: null,
+  referenceLoading: false,
   message: null,
   messageKind: "",
 };
@@ -182,10 +186,27 @@ function pageHead(title, copy, actions = "") {
   return `<div class="page-head"><div><h2>${esc(title)}</h2><p>${esc(copy)}</p></div>${actions ? `<div class="page-actions">${actions}</div>` : ""}</div>`;
 }
 
-async function api(path) {
-  const response = await fetch(path, { headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-  return response.json();
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      Accept: "application/json",
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {}),
+    },
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(body?.error?.message || `${response.status} ${response.statusText}`);
+    error.status = response.status;
+    error.code = body?.error?.code;
+    throw error;
+  }
+  return body;
+}
+
+function emptyTests() {
+  return { feature: [], regression: [], negative: [] };
 }
 
 async function load() {
@@ -222,7 +243,7 @@ async function load() {
   ];
 
   const settled = await Promise.allSettled(requests.map(([, path]) => api(path)));
-  const data = { tests: { feature: [], regression: [], negative: [] }, diff: "", validation: { items: [], source: "pipeline" } };
+  const data = { tests: emptyTests(), diff: "", validation: { items: [], source: "pipeline" } };
   requests.forEach(([key], index) => {
     const result = settled[index];
     if (result.status === "fulfilled") data[key] = result.value;
@@ -234,8 +255,48 @@ async function load() {
   }
 
   state.data = data;
+  if (!data.tasks?.items?.some((item) => item.id === state.taskId)) {
+    state.taskId = data.tasks?.items?.[0]?.id || null;
+  }
+  await loadReference();
   state.loading = false;
   render();
+}
+
+async function loadReference(taskId = state.taskId) {
+  if (!taskId || !state.meta?.capabilities?.reference_solutions) {
+    state.reference = null;
+    return;
+  }
+  try {
+    const reference = await api(`/api/tasks/${encodeURIComponent(taskId)}/reference`);
+    if (state.taskId !== taskId) return;
+    state.reference = reference;
+    state.referenceError = null;
+    state.data.tests = reference.tests || emptyTests();
+  } catch (error) {
+    if (state.taskId !== taskId) return;
+    state.reference = null;
+    state.referenceError = error.status && error.status !== 404 ? error.message : null;
+    state.data.tests = emptyTests();
+  }
+}
+
+function currentTask() {
+  const all = tasks();
+  return all.find((item) => item.id === state.taskId) || all[0] || null;
+}
+
+function currentReference() {
+  const task = currentTask();
+  return state.reference && state.reference.task_id === task?.id ? state.reference : null;
+}
+
+function taskPicker() {
+  const all = tasks();
+  if (!all.length) return "";
+  const task = currentTask();
+  return `<label class="select-wrap"><span class="sr-only">Active task</span><select id="task-select" aria-label="Active task">${all.map((item) => `<option value="${esc(item.id)}" ${item.id === task?.id ? "selected" : ""}>${esc(item.id)}</option>`).join("")}</select></label>`;
 }
 
 function items(key) {
@@ -447,7 +508,7 @@ function renderDiscovery() {
 function renderGeneration() {
   const selected = candidates().filter((item) => state.selected.has(item.id));
   const allTasks = tasks();
-  const task = allTasks[0];
+  const task = currentTask();
   const canGenerate = Boolean(state.meta?.capabilities?.task_generation) && selected.length > 0;
   const gateHint = state.meta?.capabilities?.task_generation
     ? "Select at least one candidate"
@@ -455,9 +516,9 @@ function renderGeneration() {
   return `${pageHead("Task Generation", "Requirements are deterministic projections of verified candidate evidence, not reworded copies.")}
     <div class="two-col">
       <div class="stack">
-        <section class="panel"><div class="panel-head"><div><h3>Generated tasks</h3><p>${allTasks.length} task(s) stored</p></div></div>
-          <div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Title</th><th>Status</th></tr></thead><tbody>
-            ${allTasks.length ? allTasks.map((item) => `<tr><td class="mono">${esc(item.id)}</td><td class="primary-cell">${esc(item.title)}</td><td>${badge(item.status || "generated")}</td></tr>`).join("") : `<tr><td colspan="3">${emptyState("No tasks generated", "Select candidates and run generation to create structured tasks.")}</td></tr>`}
+        <section class="panel"><div class="panel-head"><div><h3>Generated tasks</h3><p>${allTasks.length} task(s) stored</p></div>${taskPicker()}</div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Inspect</th></tr></thead><tbody>
+            ${allTasks.length ? allTasks.map((item) => `<tr class="${item.id === task?.id ? "is-selected" : ""}"><td class="mono">${esc(item.id)}</td><td class="primary-cell">${esc(item.title)}</td><td>${badge(item.status || "generated")}</td><td><button class="btn btn-ghost" data-action="inspect-task" data-task-id="${esc(item.id)}">Open</button></td></tr>`).join("") : `<tr><td colspan="4">${emptyState("No tasks generated", "Select candidates and run generation to create structured tasks.")}</td></tr>`}
           </tbody></table></div>
         </section>
         <section class="panel"><div class="panel-head"><div><h3>Selected candidates</h3><p>${selected.length} queued for generation</p></div><button class="btn btn-primary" data-action="generate" ${canGenerate ? "" : `disabled aria-disabled=true title='${gateHint}'`}>Generate task package</button></div>
@@ -479,23 +540,38 @@ function renderGeneration() {
 }
 
 function renderSolution() {
-  const task = tasks()[0];
-  const changed = task?.changed_files || [];
-  return `${pageHead("Reference Solution", "A solution is verified only after its own tests and the existing suite run successfully.")}
+  const task = currentTask();
+  const reference = currentReference();
+  const demo = Boolean(window.CODEFORGE_DEMO);
+  const patch = reference?.patch || (demo ? state.data?.diff : "");
+  const checks = reference?.checks || [];
+  const tests = reference?.tests || state.data?.tests || emptyTests();
+  const changed = reference?.changed_files || task?.changed_files || [];
+  const canExtract = !demo && Boolean(state.meta?.capabilities?.reference_solutions) && Boolean(task);
+  const extractLabel = reference ? "Re-extract reference" : "Extract reference";
+  const extractButton = canExtract
+    ? `<button class="btn btn-primary" data-action="extract-reference" ${state.referenceLoading ? "disabled aria-disabled=true" : ""}>${icon("arrow")}${state.referenceLoading ? "Extracting…" : extractLabel}</button>`
+    : "";
+
+  return `${pageHead("Reference Solution", "A solution is verified only after its own tests and the existing suite run successfully.", `${taskPicker()}${extractButton}`)}
     <div class="two-col">
-      <section class="panel"><div class="panel-head"><div><h3>Implementation diff</h3><p>${task ? esc(task.id) : "No task"}</p></div>${badge(changed.length ? "generated" : "not_run", changed.length ? `${changed.length} files changed` : "no solution")}</div>
-        <pre class="code-block">${esc(state.data?.diff || "No reference patch has been generated.")}</pre>
+      <section class="panel"><div class="panel-head"><div><h3>Implementation diff</h3><p>${task ? esc(task.id) : "No task"}</p></div>${reference ? badge("generated", "patch captured") : badge("not_run", "not prepared")}</div>
+        ${patch ? `<pre class="code-block">${esc(patch)}</pre>` : `<div class="panel-body">${emptyState("No reference patch yet", "Extract the reference to apply the evidence diff in an isolated worktree.")}</div>`}
       </section>
       <div class="stack">
-        <section class="panel"><div class="panel-head"><div><h3>Verification state</h3><p>Feature and regression evidence</p></div></div><div class="panel-body">
+        <section class="panel"><div class="panel-head"><div><h3>Extraction checks</h3><p>Patch and tree identity, not test execution</p></div></div><div class="panel-body">
+          ${state.referenceError ? `<div class="callout callout-error">${icon("warning")}<span><strong>Extraction failed.</strong> ${esc(state.referenceError)}</span></div>` : ""}
+          ${checks.length ? `<ul class="list">${checks.map((check) => `<li>${esc(check.name)} ${badge(check.passed ? "passed" : "failed")}<div class="muted small">${esc(check.detail)}</div></li>`).join("")}</ul>` : emptyState("No checks recorded", "Checks report whether the patch applies at the baseline and reproduces the evidence tree.")}
           <dl class="detail-grid">
             <div class="kv"><dt>Baseline commit</dt><dd class="mono">${esc(task?.baseline_commit || "not pinned")}</dd></div>
-            <div class="kv"><dt>Feature tests</dt><dd>${badge("not_run")}</dd></div>
-            <div class="kv"><dt>Regression tests</dt><dd>${badge("not_run")}</dd></div>
-            <div class="kv"><dt>Existing functionality</dt><dd>${badge("not_run")}</dd></div>
+            <div class="kv"><dt>Prepared at</dt><dd class="mono">${esc(reference?.prepared_at || "not prepared")}</dd></div>
+            <div class="kv"><dt>Feature tests</dt><dd>${tests.feature.length} extracted · not run</dd></div>
+            <div class="kv"><dt>Regression tests</dt><dd>${tests.regression.length} extracted · not run</dd></div>
+            <div class="kv"><dt>Negative tests</dt><dd>${tests.negative.length} extracted · not run</dd></div>
+            <div class="kv"><dt>Execution evidence</dt><dd>${badge("not_run", "not executed")}</dd></div>
           </dl>
         </div></section>
-        <section class="panel"><div class="panel-head"><div><h3>Files changed</h3><p>Absolute paths are never embedded</p></div></div><div class="panel-body">${changed.length ? `<ul class="list">${changed.map((file) => `<li class="mono">${esc(file)}</li>`).join("")}</ul>` : emptyState("No files changed", "The reference patch is created in an isolated working copy.")}</div></section>
+        <section class="panel"><div class="panel-head"><div><h3>Files changed</h3><p>Repository-relative paths only</p></div></div><div class="panel-body">${changed.length ? `<ul class="list">${changed.map((file) => `<li class="mono">${esc(file)}</li>`).join("")}</ul>` : emptyState("No files changed", "The reference patch is created in an isolated working copy.")}</div></section>
       </div>
     </div>`;
 }
@@ -508,9 +584,19 @@ function testRows() {
 
 function renderTests() {
   const tabs = [["feature", "Feature tests"], ["regression", "Regression tests"], ["negative", "Negative / boundary"]];
-  return `${pageHead("Test Management", "Tests assert behaviour. File-existence checks alone are not accepted as evidence.")}
+  const reference = currentReference();
+  const demo = Boolean(window.CODEFORGE_DEMO);
+  const canExtract = !demo && Boolean(state.meta?.capabilities?.reference_solutions) && Boolean(currentTask());
+  const extractButton = canExtract
+    ? `<button class="btn btn-primary" data-action="extract-reference" ${state.referenceLoading ? "disabled aria-disabled=true" : ""}>${icon("arrow")}${state.referenceLoading ? "Extracting…" : "Extract reference"}</button>`
+    : "";
+  const sourceNote = reference
+    ? `Test plan extracted from the evidence diff at ${esc(reference.prepared_at)}. Nothing here has executed.`
+    : "Tests appear after the reference solution is extracted. No execution is claimed before that.";
+  return `${pageHead("Test Management", "Tests assert behaviour. File-existence checks alone are not accepted as evidence.", `${taskPicker()}${extractButton}`)}
     <section class="panel">
       <div class="tabs" role="tablist" aria-label="Test categories">${tabs.map(([key, label]) => `<button class="tab" role="tab" aria-selected="${state.testTab === key}" data-action="tab" data-tab="${key}">${label}</button>`).join("")}</div>
+      <div class="panel-body"><p class="muted small">${sourceNote}</p></div>
       <div class="table-wrap"><table class="data-table"><thead><tr><th>Test ID</th><th>Behaviour checked</th><th>Expected result</th><th>Last run</th></tr></thead><tbody>${testRows()}</tbody></table></div>
       <div class="panel-body"><div class="callout">${icon("warning")}<span>Execution results are written by the validation engine. A test that has not run never displays as passing.</span></div></div>
     </section>`;
@@ -628,6 +714,41 @@ async function handleAction(event) {
       state.testTab = target.dataset.tab;
       render();
       break;
+    case "inspect-task": {
+      state.taskId = target.dataset.taskId;
+      state.reference = null;
+      state.referenceError = null;
+      state.data.tests = emptyTests();
+      await loadReference();
+      state.route = "solution";
+      if (location.hash !== "#/solution") location.hash = "#/solution";
+      render();
+      break;
+    }
+    case "extract-reference": {
+      const task = currentTask();
+      if (!task || window.CODEFORGE_DEMO) return;
+      state.referenceLoading = true;
+      setMessage(`Extracting reference for ${task.id}…`);
+      render();
+      try {
+        const reference = await api(`/api/tasks/${encodeURIComponent(task.id)}/reference`, { method: "POST" });
+        if (state.taskId === reference.task_id) {
+          state.reference = reference;
+          state.referenceError = null;
+          state.data.tests = reference.tests || emptyTests();
+        }
+        const passed = (reference.checks || []).filter((check) => check.passed).length;
+        setMessage(`Reference prepared: ${passed}/${(reference.checks || []).length} extraction checks passed`, "ok");
+      } catch (error) {
+        state.referenceError = error.message;
+        setMessage(`Reference extraction failed: ${error.message}`, "error");
+      } finally {
+        state.referenceLoading = false;
+        render();
+      }
+      break;
+    }
     case "retry":
       load();
       break;
@@ -649,13 +770,10 @@ async function handleAction(event) {
       const repositoryId = document.getElementById("repository-select")?.value || "click";
       setMessage("Mining pinned repository history…");
       try {
-        const response = await fetch("/api/discovery", {
+        const body = await api("/api/discovery", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ repository_id: repositoryId, limit: 25 }),
         });
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error?.message || `${response.status} ${response.statusText}`);
         state.selected.clear();
         setMessage(`Discovery complete: ${body.items.length} candidates from ${body.stats.commits_scanned} commits`, "ok");
         await load();
@@ -670,13 +788,10 @@ async function handleAction(event) {
       if (!selectedIds.length) return;
       setMessage("Generating tasks from evidence…");
       try {
-        const response = await fetch("/api/tasks/generate", {
+        const body = await api("/api/tasks/generate", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ candidate_ids: selectedIds }),
         });
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error?.message || `${response.status} ${response.statusText}`);
         state.selected.clear();
         setMessage(`Generated ${body.items.length} task(s)`, "ok");
         await load();
@@ -702,7 +817,16 @@ document.addEventListener("input", (event) => {
   }
 });
 
-document.addEventListener("change", (event) => {
+document.addEventListener("change", async (event) => {
+  if (event.target.id === "task-select") {
+    state.taskId = event.target.value;
+    state.reference = null;
+    state.referenceError = null;
+    state.data.tests = emptyTests();
+    await loadReference();
+    render();
+    return;
+  }
   if (event.target.dataset.candidateId) {
     const id = event.target.dataset.candidateId;
     if (event.target.checked) state.selected.add(id);
@@ -730,13 +854,10 @@ document.addEventListener("submit", async (event) => {
   }
   setMessage("Registering repository…");
   try {
-    const response = await fetch("/api/repositories", {
+    await api("/api/repositories", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: input.value }),
     });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error?.message || response.statusText);
     setMessage("Repository registered", "ok");
     await load();
   } catch (error) {

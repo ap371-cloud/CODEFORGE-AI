@@ -31,6 +31,7 @@ def test_meta_has_no_fabricated_capabilities(client: TestClient) -> None:
         "repository_analysis": True,
         "discovery": True,
         "task_generation": True,
+        "reference_solutions": True,
         "harbor_execution": False,
     }
 
@@ -177,6 +178,47 @@ def test_generation_returns_service_tasks(tmp_path: Path) -> None:
     )
     assert response.status_code == 200
     assert response.json()["items"][0]["id"] == "task_1"
+
+
+def test_reference_endpoints_report_missing_state(client: TestClient) -> None:
+    response = client.get("/api/tasks/task_1/reference")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "reference_not_found"
+
+    response = client.post("/api/tasks/task_1/reference")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "task_not_found"
+
+
+def test_reference_endpoints_delegate_to_service(tmp_path: Path) -> None:
+    body = {
+        "task_id": "task_1",
+        "checks": [{"name": "solution_applies_at_base", "passed": True, "detail": "ok"}],
+        "tests": {"feature": [], "regression": [], "negative": []},
+    }
+
+    class StubReference:
+        def extract(self, task_id: str) -> dict:
+            assert task_id == "task_1"
+            return body
+
+        def get(self, task_id: str) -> dict:
+            assert task_id == "task_1"
+            return body
+
+    settings = load_settings()
+    app_settings = settings.app.model_copy(update={"data_dir": str(tmp_path / "state")})
+    scoped = settings.model_copy(update={"app": app_settings})
+    client = TestClient(
+        create_app(
+            settings=scoped,
+            store=StateStore(tmp_path / "state" / "pipeline.json"),
+            reference=StubReference(),
+        )
+    )
+
+    assert client.post("/api/tasks/task_1/reference").json()["task_id"] == "task_1"
+    assert client.get("/api/tasks/task_1/reference").json()["task_id"] == "task_1"
 
 
 def test_static_assets_are_served(client: TestClient) -> None:

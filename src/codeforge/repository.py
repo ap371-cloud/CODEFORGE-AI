@@ -37,6 +37,7 @@ def run_git(
     args: list[str],
     cwd: Path | None = None,
     timeout: int = 300,
+    strip: bool = True,
 ) -> str:
     command = ["git", *args]
     try:
@@ -60,7 +61,7 @@ def run_git(
         detail = (result.stderr or result.stdout).strip().splitlines()
         message = detail[-1] if detail else f"exit code {result.returncode}"
         raise GitFailed(f"{' '.join(command)} failed: {message}")
-    return result.stdout.strip()
+    return result.stdout.strip() if strip else result.stdout
 
 
 @dataclass(frozen=True)

@@ -5,6 +5,7 @@ __pycache__/
 reports/runs/
 repositories/click/
 state/
+generated_tasks/
 *.egg-info/
 .impeccable/
 .playwright-mcp/

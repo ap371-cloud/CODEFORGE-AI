@@ -10,6 +10,7 @@ from .generation import build_task
 from .logging import get_logger
 from .models import RepositoryRecord
 from .repository import RepositoryManager
+from .solutions import ReferenceNotFound, load_reference, prepare_reference
 from .state import StateStore
 
 logger = get_logger("codeforge.service")
@@ -33,6 +34,10 @@ class UnknownCandidates(Exception):
 
 class NoCandidates(Exception):
     code = "no_candidates"
+
+
+class TaskNotFound(Exception):
+    code = "task_not_found"
 
 
 class RepositoryService:
@@ -215,6 +220,67 @@ def _replace_tasks(state: dict, tasks: list[dict]) -> None:
     for task_id in stale:
         state["validation"].pop(task_id, None)
         state["tests"].pop(task_id, None)
+        state["references"].pop(task_id, None)
+
+
+class ReferenceService:
+    def __init__(self, settings: Settings, store: StateStore, manager: RepositoryManager | None = None):
+        self.settings = settings
+        self.store = store
+        self.manager = manager or RepositoryManager(settings)
+        self._lock = threading.Lock()
+
+    def extract(self, task_id: str) -> dict:
+        with self._lock:
+            state = self.store.load()
+            task = _task_record(state, task_id)
+            if task is None:
+                raise TaskNotFound(f"No task named {task_id}")
+
+            entry = self.manager.entry_for_id(task["repository_id"])
+            checkout = self.manager.checkout(entry)
+            artifacts_root = self.settings.path("generated_tasks_dir")
+            worktree = self.settings.project_root / "state" / "worktrees" / task_id
+            reference = prepare_reference(checkout.path, task, artifacts_root, worktree)
+            self.store.update(lambda current: _store_reference(current, task_id, reference))
+
+        logger.info(
+            "reference extracted",
+            extra={
+                "context": {
+                    "task": task_id,
+                    "source_files": len(reference["changed_files"]),
+                    "test_files": len(reference["test_files"]),
+                }
+            },
+        )
+        return reference
+
+    def get(self, task_id: str) -> dict:
+        state = self.store.load()
+        reference = state["references"].get(task_id)
+        if reference is None:
+            raise ReferenceNotFound(f"No reference prepared for {task_id}")
+        loaded = load_reference(reference)
+        loaded["tests"] = state["tests"].get(task_id, _empty_tests())
+        return loaded
+
+
+def _store_reference(state: dict, task_id: str, reference: dict) -> None:
+    stored = {key: value for key, value in reference.items() if key not in {"patch", "tests"}}
+    state["references"][task_id] = stored
+    state["tests"][task_id] = reference["tests"]
+
+
+def _task_record(state: dict, task_id: str) -> dict | None:
+    for record in state["tasks"]:
+        if record.get("id") == task_id:
+            return record
+    return None
+
+
+def _empty_tests() -> dict:
+    return {"feature": [], "regression": [], "negative": [], "source": "pipeline"}
 
 
 def _replace_candidates(state: dict, repository_id: str, candidates: list[dict]) -> None:

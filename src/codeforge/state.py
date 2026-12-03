@@ -32,6 +32,7 @@ def default_state() -> dict[str, Any]:
         "tasks": [],
         "validation": {},
         "tests": {},
+        "references": {},
         "harbor_packages": [],
         "reports": [],
         "pipeline_runs": [],

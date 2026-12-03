@@ -35,6 +35,12 @@ def build_parser() -> argparse.ArgumentParser:
     generate.add_argument("repository_id", nargs="?", default="click")
     generate.add_argument("--candidate", action="append", dest="candidates", help="candidate id; repeatable")
     generate.add_argument("--limit", type=int, default=None, help="generate at most N candidates")
+
+    reference = subparsers.add_parser(
+        "reference", help="extract the reference solution patch and test plan for generated tasks"
+    )
+    reference.add_argument("task_id", nargs="*", help="task ids; omit to take the first N tasks")
+    reference.add_argument("--limit", type=int, default=1, help="how many tasks to take when no ids are given")
     return parser
 
 
@@ -107,6 +113,35 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{item['id']}  {item['difficulty']:<6}  {item['category']:<18}  {item['title']}")
         print(f"generated {len(result['items'])} task(s)")
         return 0
+
+    if args.command == "reference":
+        from .repository import RepositoryError
+        from .service import ReferenceService, TaskNotFound
+        from .solutions import ReferenceError
+
+        service = ReferenceService(settings, store)
+        task_ids = list(args.task_id)
+        if not task_ids:
+            task_ids = [item["id"] for item in store.load()["tasks"][: max(args.limit, 1)]]
+        if not task_ids:
+            print("no generated tasks: run the generate command first")
+            return 1
+
+        failed = 0
+        for task_id in task_ids:
+            try:
+                result = service.extract(task_id)
+            except (TaskNotFound, ReferenceError, RepositoryError) as exc:
+                print(f"{task_id}: {getattr(exc, 'code', 'error')}: {exc}")
+                failed += 1
+                continue
+            tests = result["tests"]
+            checks = " ".join(f"{item['name']}={'ok' if item['passed'] else 'fail'}" for item in result["checks"])
+            print(
+                f"{task_id}  feature={len(tests['feature'])} regression={len(tests['regression'])} "
+                f"negative={len(tests['negative'])}  {checks}"
+            )
+        return 1 if failed else 0
 
     if args.command == "serve":
         app = create_app(settings, store)

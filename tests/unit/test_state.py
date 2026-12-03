@@ -44,3 +44,4 @@ def test_missing_keys_are_backfilled(tmp_path: Path) -> None:
     state = StateStore(path).load()
     assert state["tasks"] == []
     assert state["tests"] == {}
+    assert state["references"] == {}
