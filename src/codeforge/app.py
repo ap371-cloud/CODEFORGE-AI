@@ -8,6 +8,8 @@ from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from .config import Settings, load_settings
+from .execution import TestExecutionError, TestExecutionUnavailable
+from .execution_service import ExecutionReferenceMissing, ExecutionTaskNotFound, TestExecutionService
 from .logging import configure_logging, get_logger
 from .repository import InvalidRepositoryUrl, RepositoryDirty, RepositoryError, UnsupportedRepository
 from .service import (
@@ -45,6 +47,7 @@ def create_app(
     discovery: DiscoveryService | None = None,
     generation: TaskGenerationService | None = None,
     reference: ReferenceService | None = None,
+    execution: TestExecutionService | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     configure_logging(settings.logging, settings.project_root / "state" / "codeforge.log")
@@ -53,6 +56,7 @@ def create_app(
     discovery = discovery or DiscoveryService(settings, store)
     generation = generation or TaskGenerationService(settings, store)
     reference = reference or ReferenceService(settings, store)
+    execution = execution or TestExecutionService(settings, store)
 
     app = FastAPI(title=settings.app.name, version=__version__)
     app.state.settings = settings
@@ -61,6 +65,7 @@ def create_app(
     app.state.discovery = discovery
     app.state.generation = generation
     app.state.reference = reference
+    app.state.execution = execution
 
     frontend_dir = settings.project_root / "frontend"
     app.mount("/assets", StaticFiles(directory=frontend_dir / "assets"), name="assets")
@@ -100,6 +105,7 @@ def create_app(
                 "discovery": True,
                 "task_generation": True,
                 "reference_solutions": True,
+                "test_execution": True,
                 "harbor_execution": False,
             },
         }
@@ -214,6 +220,20 @@ def create_app(
             return _error(exc.code, str(exc), 500)
         except RepositoryError as exc:
             return _error(exc.code, str(exc), 502)
+
+    @app.post("/api/tasks/{task_id}/execute")
+    def execute_tests(task_id: str) -> JSONResponse:
+        try:
+            return JSONResponse(execution.run(task_id))
+        except ExecutionTaskNotFound as exc:
+            return _error(exc.code, str(exc), 404)
+        except ExecutionReferenceMissing as exc:
+            return _error(exc.code, str(exc), 409)
+        except TestExecutionUnavailable as exc:
+            return _error(exc.code, str(exc), 409)
+        except TestExecutionError as exc:
+            logger.exception("test execution failed", extra={"context": {"task": task_id}})
+            return _error(exc.code, str(exc), 500)
 
     @app.get("/api/validation/{task_id}")
     def validation(task_id: str) -> dict:
