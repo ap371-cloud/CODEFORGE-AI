@@ -239,6 +239,8 @@ def test_local_execution_is_disabled_by_default(client: TestClient) -> None:
 
 
 def test_execution_route_returns_report_link(tmp_path: Path) -> None:
+    (tmp_path / "frontend" / "assets").mkdir(parents=True)
+    (tmp_path / "frontend" / "index.html").write_text("<html></html>", encoding="utf-8")
     class StubExecution:
         def run(self, task_id: str) -> dict:
             assert task_id == "task_demo"

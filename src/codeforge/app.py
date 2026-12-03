@@ -63,7 +63,7 @@ def create_app(
     reporting: ReportService | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
-    configure_logging(settings.logging, settings.project_root / "state" / "codeforge.log")
+    configure_logging(settings.logging, settings.path("data_dir") / "codeforge.log")
     store = store or StateStore(settings.path("data_dir") / "pipeline.json")
     service = service or RepositoryService(settings, store)
     discovery = discovery or DiscoveryService(settings, store)

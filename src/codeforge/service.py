@@ -242,7 +242,7 @@ class ReferenceService:
             entry = self.manager.entry_for_id(task["repository_id"])
             checkout = self.manager.checkout(entry)
             artifacts_root = self.settings.path("generated_tasks_dir")
-            worktree = self.settings.project_root / "state" / "worktrees" / task_id
+            worktree = self.settings.path("data_dir") / "worktrees" / task_id
             reference = prepare_reference(checkout.path, task, artifacts_root, worktree)
             self.store.update(lambda current: _store_reference(current, task_id, reference))
 

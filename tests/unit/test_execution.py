@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from codeforge.execution import TestExecutionUnavailable, _has_patch_content, _truncate_log, execute_reference_tests
+from codeforge.execution import TestExecutionUnavailable as ExecutionUnavailable
+from codeforge.execution import _has_patch_content, _truncate_log, execute_reference_tests
 from codeforge.solutions import prepare_reference
 
 
@@ -116,7 +117,7 @@ def test_execution_rejects_test_plan_above_configured_limit(tmp_path: Path) -> N
             "negative": [],
         },
     }
-    with pytest.raises(TestExecutionUnavailable, match="configured max_tests"):
+    with pytest.raises(ExecutionUnavailable, match="configured max_tests"):
         execute_reference_tests(
             repository_path=tmp_path / "repository",
             task={"id": "task_limit"},
