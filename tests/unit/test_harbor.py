@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from codeforge.config import load_settings
-from codeforge.harbor import HarborExecutionDisabled, HarborService
+from codeforge.harbor import HarborExecutionDisabled, HarborPackageError, HarborService
 from codeforge.state import StateStore
 
 
@@ -83,6 +83,12 @@ def test_harbor_package_generation_creates_valid_task_tree(tmp_path: Path) -> No
     assert (root / "solution" / "solution.patch").read_text(encoding="utf-8") == solution_patch.read_text(encoding="utf-8")
     assert (root / "solution" / "tests.patch").is_file()
     assert (root / "solution" / "solve.sh").stat().st_mode & 0o111
+    solve_script = (root / "solution" / "solve.sh").read_text(encoding="utf-8")
+    assert "grep -q '^diff --git '" in solve_script
+    dockerfile = (root / "environment" / "Dockerfile").read_text(encoding="utf-8")
+    assert "https://github.com/pallets/click" in dockerfile
+    assert baseline in dockerfile
+    assert "ARG CODEFORGE_REPOSITORY_URL" not in dockerfile
     assert (root / "tests" / "test.sh").stat().st_mode & 0o111
     assert package["lint_status"] == "not_run"
     assert package["execution_status"] == "not_run"
@@ -104,3 +110,10 @@ def test_harbor_task_ids_cannot_traverse_paths(tmp_path: Path) -> None:
     scoped = settings.model_copy(update={"app": app, "project_root": tmp_path})
     with pytest.raises(Exception):
         HarborService(scoped, StateStore(tmp_path / "state" / "pipeline.json")).generate("../escape")
+
+
+def test_harbor_dockerfile_rejects_untrusted_or_unpinned_sources() -> None:
+    with pytest.raises(HarborPackageError):
+        HarborService._dockerfile("https://example.com/owner/repo", "a" * 40)
+    with pytest.raises(HarborPackageError):
+        HarborService._dockerfile("https://github.com/pallets/click", "main")

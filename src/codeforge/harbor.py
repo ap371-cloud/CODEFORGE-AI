@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 from datetime import datetime, timezone
@@ -149,7 +150,7 @@ class HarborService:
                 instruction, encoding="utf-8", newline="\n"
             )
             (temporary / "environment" / "Dockerfile").write_text(
-                self._dockerfile(), encoding="utf-8", newline="\n"
+                self._dockerfile(entry.url, task["baseline_commit"]), encoding="utf-8", newline="\n"
             )
             (temporary / "solution" / "solution.patch").write_bytes(
                 solution_patch.read_bytes()
@@ -163,7 +164,7 @@ class HarborService:
                 "set -eu\n"
                 "cd /workspace/repo\n"
                 "git apply --whitespace=nowarn /solution/solution.patch\n"
-                "if [ -s /solution/tests.patch ]; then\n"
+                "if grep -q '^diff --git ' /solution/tests.patch; then\n"
                 "  git apply --whitespace=nowarn /solution/tests.patch\n"
                 "fi\n",
                 encoding="utf-8",
@@ -465,16 +466,23 @@ class HarborService:
         )
 
     @staticmethod
-    def _dockerfile() -> str:
+    def _dockerfile(repository_url: str, baseline_commit: str) -> str:
+        """Build from the catalog-approved URL at the task's exact baseline."""
+        if (
+            not repository_url.startswith("https://github.com/")
+            or not COMMIT_RE.fullmatch(baseline_commit)
+        ):
+            raise HarborPackageError(
+                "Harbor Dockerfile requires a catalog HTTPS GitHub URL and full commit SHA."
+            )
         return (
             "FROM python:3.12-slim\n"
             "ENV DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1 PIP_DISABLE_PIP_VERSION_CHECK=1\n"
             "RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates "
             "&& rm -rf /var/lib/apt/lists/*\n"
-            "ARG CODEFORGE_REPOSITORY_URL\n"
-            "ARG CODEFORGE_BASELINE_COMMIT\n"
-            "RUN git clone --quiet \"$CODEFORGE_REPOSITORY_URL\" /workspace/repo "
-            "&& git -C /workspace/repo checkout --quiet --detach \"$CODEFORGE_BASELINE_COMMIT\"\n"
+            "RUN git clone --quiet " + shlex.quote(repository_url) + " /workspace/repo "
+            "&& git -C /workspace/repo checkout --quiet --detach "
+            + shlex.quote(baseline_commit) + "\n"
             "RUN python -m pip install --no-cache-dir pytest\n"
             "WORKDIR /workspace/repo\n"
         )

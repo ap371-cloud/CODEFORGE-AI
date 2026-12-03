@@ -873,7 +873,7 @@ document.addEventListener("change", async (event) => {
     state.reference = null;
     state.referenceError = null;
     state.data.tests = emptyTests();
-    await loadReference();
+    await loadTaskDetails(state.taskId);
     render();
     return;
   }
