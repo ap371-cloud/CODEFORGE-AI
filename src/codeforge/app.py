@@ -29,6 +29,7 @@ from .solutions import (
     ReferenceUnavailable,
 )
 from .state import StateCorruptError, StateStore
+from .validation import build_validation
 
 logger = get_logger("codeforge.api")
 
@@ -106,6 +107,7 @@ def create_app(
                 "task_generation": True,
                 "reference_solutions": True,
                 "test_execution": True,
+                "eight_gate_validation": True,
                 "harbor_execution": False,
             },
         }
@@ -238,6 +240,32 @@ def create_app(
     @app.get("/api/validation/{task_id}")
     def validation(task_id: str) -> dict:
         return {"items": store.load()["validation"].get(task_id, []), "source": "pipeline"}
+
+    @app.post("/api/validation/{task_id}/run")
+    def run_validation(task_id: str) -> JSONResponse:
+        state = store.load()
+        if not any(item.get("id") == task_id for item in state["tasks"]):
+            return _error("task_not_found", f"No task named {task_id}", 404)
+        snapshot = build_validation(state, task_id)
+
+        def persist(current: dict) -> None:
+            current["validation"][task_id] = snapshot["items"]
+            for task in current["tasks"]:
+                if task.get("id") == task_id and snapshot["status"] == "passed":
+                    task["status"] = "validated"
+            report = {
+                "task_id": task_id,
+                "status": snapshot["status"],
+                "generated_at": snapshot["generated_at"],
+                "body": snapshot,
+            }
+            current["reports"] = [
+                item for item in current["reports"] if item.get("task_id") != task_id
+            ]
+            current["reports"].append(report)
+
+        store.update(persist)
+        return JSONResponse(snapshot)
 
     @app.get("/api/tests/{task_id}")
     def tests(task_id: str) -> dict:
