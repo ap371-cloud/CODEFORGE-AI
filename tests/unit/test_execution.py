@@ -3,7 +3,9 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from codeforge.execution import execute_reference_tests
+import pytest
+
+from codeforge.execution import TestExecutionUnavailable, _has_patch_content, _truncate_log, execute_reference_tests
 from codeforge.solutions import prepare_reference
 
 
@@ -77,3 +79,50 @@ def test_unsafe_test_path_is_rejected(tmp_path: Path) -> None:
     assert _safe_repo_path("C:/outside.py") is None
     assert _safe_repo_path("tests\\\\..\\\\outside.py") is None
     assert _safe_repo_path("tests/test_ok.py") == "tests/test_ok.py"
+
+
+def test_empty_patch_artifact_is_not_applied(tmp_path: Path) -> None:
+    patch = tmp_path / "tests.patch"
+    patch.write_text("\n  \t\n", encoding="utf-8")
+    assert _has_patch_content(patch) is False
+    patch.write_text("diff --git a/tests/test_example.py b/tests/test_example.py\n", encoding="utf-8")
+    assert _has_patch_content(patch) is True
+
+
+def test_log_truncation_enforces_utf8_byte_limit() -> None:
+    clipped = _truncate_log("prefix🙂suffix", 7)
+    assert len(clipped.encode("utf-8")) <= 7
+    assert clipped.endswith("suffix")
+
+
+def test_execution_rejects_test_plan_above_configured_limit(tmp_path: Path) -> None:
+    artifacts = tmp_path / "artifacts"
+    artifacts.mkdir()
+    solution_patch = artifacts / "solution.patch"
+    tests_patch = artifacts / "tests.patch"
+    solution_patch.write_text("diff --git a/src/example.py b/src/example.py\n", encoding="utf-8")
+    tests_patch.write_text("diff --git a/tests/test_example.py b/tests/test_example.py\n", encoding="utf-8")
+    reference = {
+        "artifacts": {
+            "solution_patch": str(solution_patch),
+            "tests_patch": str(tests_patch),
+        },
+        "tests": {
+            "feature": [
+                {"id": "ft_one", "name": "test_one", "file": "tests/test_example.py"},
+                {"id": "ft_two", "name": "test_two", "file": "tests/test_example.py"},
+            ],
+            "regression": [],
+            "negative": [],
+        },
+    }
+    with pytest.raises(TestExecutionUnavailable, match="configured max_tests"):
+        execute_reference_tests(
+            repository_path=tmp_path / "repository",
+            task={"id": "task_limit"},
+            reference=reference,
+            artifacts_root=tmp_path / "generated",
+            worktree=tmp_path / "worktree",
+            timeout_sec=30,
+            max_tests=1,
+        )

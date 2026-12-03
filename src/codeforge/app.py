@@ -247,13 +247,23 @@ def create_app(
     @app.post("/api/tasks/{task_id}/execute")
     def execute_tests(task_id: str) -> JSONResponse:
         try:
-            return JSONResponse(execution.run(task_id))
+            result = execution.run(task_id)
+            report_record = reporting.generate(task_id)
+            return JSONResponse({
+                **result,
+                "report": {
+                    "download_url": report_record["download_url"],
+                    "generated_at": report_record["generated_at"],
+                },
+            })
         except ExecutionTaskNotFound as exc:
             return _error(exc.code, str(exc), 404)
         except ExecutionReferenceMissing as exc:
             return _error(exc.code, str(exc), 409)
         except TestExecutionUnavailable as exc:
             return _error(exc.code, str(exc), 409)
+        except ReportTaskNotFound as exc:
+            return _error(exc.code, str(exc), 404)
         except TestExecutionError as exc:
             logger.exception("test execution failed", extra={"context": {"task": task_id}})
             return _error(exc.code, str(exc), 500)

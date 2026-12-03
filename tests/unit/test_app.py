@@ -236,3 +236,28 @@ def test_local_execution_is_disabled_by_default(client: TestClient) -> None:
     response = client.post("/api/tasks/task_1/execute")
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "test_execution_unavailable"
+
+
+def test_execution_route_returns_report_link(tmp_path: Path) -> None:
+    class StubExecution:
+        def run(self, task_id: str) -> dict:
+            assert task_id == "task_demo"
+            return {"task_id": task_id, "status": "passed", "summary": {"total": 1, "passed": 1, "failed": 0}}
+
+    class StubReporting:
+        def generate(self, task_id: str) -> dict:
+            assert task_id == "task_demo"
+            return {"download_url": "/api/reports/task_demo/download", "generated_at": "2026-12-03T00:00:00Z"}
+
+    settings = load_settings()
+    app_settings = settings.app.model_copy(update={"data_dir": str(tmp_path / "state")})
+    scoped = settings.model_copy(update={"app": app_settings, "project_root": tmp_path})
+    client = TestClient(create_app(
+        settings=scoped,
+        store=StateStore(tmp_path / "state" / "pipeline.json"),
+        execution=StubExecution(),
+        reporting=StubReporting(),
+    ))
+    response = client.post("/api/tasks/task_demo/execute")
+    assert response.status_code == 200
+    assert response.json()["report"]["download_url"] == "/api/reports/task_demo/download"

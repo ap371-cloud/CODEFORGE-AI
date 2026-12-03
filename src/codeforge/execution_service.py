@@ -4,6 +4,7 @@ from .config import Settings
 from .execution import TestExecutionUnavailable, execute_reference_tests
 from .repository import RepositoryManager
 from .state import StateStore
+from .validation import build_validation
 
 
 class ExecutionTaskNotFound(Exception):
@@ -40,17 +41,21 @@ class TestExecutionService:
             task=task,
             reference={**reference, "tests": state["tests"].get(task_id, {})},
             artifacts_root=self.settings.path("generated_tasks_dir"),
-            worktree=self.settings.project_root / "state" / "worktrees" / f"{task_id}-execution",
+            worktree=self.settings.path("data_dir") / "worktrees" / f"{task_id}-execution",
             timeout_sec=self.settings.execution.timeout_sec,
+            max_total_duration_sec=self.settings.execution.max_total_duration_sec,
+            max_tests=self.settings.execution.max_tests,
+            log_max_bytes=self.settings.execution.log_max_bytes,
         )
 
         def persist(current: dict) -> None:
             current["tests"][task_id] = result["tests"]
-            current["validation"][task_id] = result["validation"]
+            current["validation"][task_id] = build_validation(current, task_id)["items"]
             for record in current["tasks"]:
                 if record.get("id") == task_id:
                     record["execution_status"] = result["status"]
                     # A reference-test pass is only one validation gate; do not mark the task validated.
 
-        self.store.update(persist)
+        updated_state = self.store.update(persist)
+        result["validation"] = build_validation(updated_state, task_id)
         return result

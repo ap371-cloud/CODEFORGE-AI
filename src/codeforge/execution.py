@@ -29,6 +29,9 @@ def execute_reference_tests(
     artifacts_root: Path,
     worktree: Path,
     timeout_sec: int,
+    max_total_duration_sec: int = 1800,
+    max_tests: int = 200,
+    log_max_bytes: int = 200_000,
 ) -> dict:
     """Run extracted reference tests in a disposable git worktree.
 
@@ -51,6 +54,12 @@ def execute_reference_tests(
     ]
     if not planned:
         raise TestExecutionUnavailable("No extracted tests are available for this task")
+    if len(planned) > max_tests:
+        raise TestExecutionUnavailable(
+            f"Task has {len(planned)} extracted tests; configured max_tests is {max_tests}"
+        )
+    if min(timeout_sec, max_total_duration_sec, max_tests, log_max_bytes) <= 0:
+        raise TestExecutionUnavailable("Execution limits must all be positive")
 
     log_dir = artifacts_root / task_id / "execution"
     log_dir.mkdir(parents=True, exist_ok=True)
@@ -59,13 +68,23 @@ def execute_reference_tests(
 
     results: dict[str, list[dict]] = {"feature": [], "regression": [], "negative": []}
     started = datetime.now(timezone.utc)
+    budget_started = time.monotonic()
     try:
         run_git(["worktree", "add", "--detach", "--force", str(worktree), task["baseline_commit"]], repository_path)
         run_git(["apply", "--whitespace=nowarn", str(solution_patch)], worktree)
-        if tests_patch.stat().st_size:
+        if _has_patch_content(tests_patch):
             run_git(["apply", "--whitespace=nowarn", str(tests_patch)], worktree)
 
         for index, (group, item) in enumerate(planned, start=1):
+            remaining_seconds = max_total_duration_sec - (time.monotonic() - budget_started)
+            if remaining_seconds <= 0:
+                reason = f"Total test execution budget of {max_total_duration_sec} seconds was exhausted"
+                for skipped_index, (skipped_group, skipped_item) in enumerate(planned[index - 1 :], start=index):
+                    results[skipped_group].append(
+                        _result(skipped_item, "failed", 0, reason, None)
+                    )
+                break
+            test_timeout = min(float(timeout_sec), remaining_seconds)
             test_file = _safe_repo_path(item.get("file", ""))
             if not test_file:
                 result = _result(item, "failed", 0, "Test record has no safe repository-relative file path", None)
@@ -92,7 +111,7 @@ def execute_reference_tests(
                     text=True,
                     encoding="utf-8",
                     errors="replace",
-                    timeout=timeout_sec,
+                    timeout=test_timeout,
                     env=env,
                     check=False,
                 )
@@ -105,7 +124,7 @@ def execute_reference_tests(
                 duration_ms = int((time.monotonic() - before) * 1000)
                 output = _timeout_output(exc)
                 status, exit_code = "failed", None
-                failure = f"Test timed out after {timeout_sec} seconds"
+                failure = f"Test timed out after {test_timeout:.1f} seconds"
             except OSError as exc:
                 duration_ms = int((time.monotonic() - before) * 1000)
                 output = str(exc)
@@ -113,7 +132,7 @@ def execute_reference_tests(
                 failure = f"Could not start pytest: {exc}"
 
             log_path = log_dir / f"{index:03d}-{group}-{_slug(name or test_file)}.log"
-            log_path.write_text(output[-200_000:], encoding="utf-8")
+            log_path.write_text(_truncate_log(output, log_max_bytes), encoding="utf-8")
             results[group].append(_result(item, status, duration_ms, failure, exit_code, str(log_path)))
 
     except GitFailed as exc:
@@ -144,6 +163,16 @@ def execute_reference_tests(
             "failure_reason": None if failed == 0 and passed > 0 else f"{failed} test item(s) failed",
         }],
     }
+
+
+def _has_patch_content(path: Path) -> bool:
+    """A newline-only diff artifact is empty and must not be sent to git apply."""
+    return bool(path.read_text(encoding="utf-8").strip())
+
+
+def _truncate_log(output: str, max_bytes: int) -> str:
+    """Keep the tail of a log while enforcing a UTF-8 byte budget."""
+    return output.encode("utf-8")[-max_bytes:].decode("utf-8", errors="ignore")
 
 
 def _safe_repo_path(value: str) -> str | None:

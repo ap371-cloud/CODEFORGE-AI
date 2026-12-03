@@ -821,7 +821,7 @@ async function handleAction(event) {
       setMessage("Executing extracted tests for " + task.id + "…");
       try {
         const result = await api("/api/tasks/" + encodeURIComponent(task.id) + "/execute", { method: "POST" });
-        await loadTaskDetails(task.id); state.data.tasks = await api("/api/tasks");
+        await loadTaskDetails(task.id); state.data.tasks = await api("/api/tasks"); state.data.reports = await api("/api/reports");
         setMessage("Local execution " + result.status + ": " + result.summary.passed + "/" + result.summary.total + " passed", result.status === "passed" ? "ok" : "error");
       } catch (error) { setMessage("Test execution failed: " + error.message, "error"); }
       render(); break;
