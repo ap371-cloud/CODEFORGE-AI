@@ -10,7 +10,15 @@ from . import __version__
 from .config import Settings, load_settings
 from .execution import TestExecutionError, TestExecutionUnavailable
 from .execution_service import ExecutionReferenceMissing, ExecutionTaskNotFound, TestExecutionService
-from .harbor import (\n    HarborError, HarborExecutionDisabled, HarborPackageError, HarborPackageMissing,\n    HarborReferenceMissing, HarborService, HarborTaskNotFound, HarborUnavailable,\n)\nfrom .logging import configure_logging, get_logger
+from .harbor import (
+    HarborExecutionDisabled,
+    HarborPackageError,
+    HarborPackageMissing,
+    HarborReferenceMissing,
+    HarborService,
+    HarborTaskNotFound,
+    HarborUnavailable,
+)\nfrom .logging import configure_logging, get_logger
 from .repository import InvalidRepositoryUrl, RepositoryDirty, RepositoryError, UnsupportedRepository
 from .service import (
     DiscoveryNotReady,
