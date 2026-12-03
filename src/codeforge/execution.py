@@ -84,6 +84,7 @@ def execute_reference_tests(
             env = {
                 **os.environ,
                 "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+                "PYTHONPATH": os.pathsep.join(filter(None, [str(worktree / "src"), str(worktree), os.environ.get("PYTHONPATH", "")])),
                 "PYTHONDONTWRITEBYTECODE": "1",
                 "PIP_DISABLE_PIP_VERSION_CHECK": "1",
             }
