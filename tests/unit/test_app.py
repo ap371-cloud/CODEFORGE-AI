@@ -32,6 +32,7 @@ def test_meta_has_no_fabricated_capabilities(client: TestClient) -> None:
         "discovery": True,
         "task_generation": True,
         "reference_solutions": True,
+        "test_execution": True,
         "harbor_execution": False,
     }
 
@@ -225,3 +226,9 @@ def test_static_assets_are_served(client: TestClient) -> None:
     assert client.get("/assets/app.js").status_code == 200
     assert client.get("/assets/styles.css").status_code == 200
     assert (PROJECT_ROOT / "frontend" / "index.html").is_file()
+
+
+def test_local_execution_is_disabled_by_default(client: TestClient) -> None:
+    response = client.post("/api/tasks/task_1/execute")
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "test_execution_unavailable"
