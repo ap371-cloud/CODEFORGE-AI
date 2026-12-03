@@ -13,6 +13,9 @@ harbor:
 
 execution:
   timeout_sec: 300
+  max_total_duration_sec: 1800
+  max_tests: 200
+  log_max_bytes: 200000
   max_file_size_bytes: 200000
   max_files_per_repository: 4000
   allow_local_execution: false

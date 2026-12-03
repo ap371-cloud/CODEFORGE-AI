@@ -39,11 +39,11 @@ def build_validation(state: dict, task_id: str) -> dict:
             "title": title,
             "status": status,
             "command": None,
-            "exit_code": 0 if status == "passed" else (1 if status == "failed" else None),
+            "exit_code": None,
             "duration_ms": None,
             "log_path": None,
             "started_at": None,
-            "finished_at": now if status != "not_run" else None,
+            "finished_at": None,
             "failure_reason": detail if status == "failed" else None,
             "detail": detail,
         }
@@ -59,10 +59,13 @@ def build_validation(state: dict, task_id: str) -> dict:
     solution_path = Path(artifacts.get("solution_patch", "")) if artifacts.get("solution_patch") else None
     tests_path = Path(artifacts.get("tests_patch", "")) if artifacts.get("tests_patch") else None
     artifacts_ok = bool(solution_path and solution_path.is_file() and tests_path and tests_path.is_file())
+    artifact_status = "passed" if artifacts_ok else ("failed" if reference is not None else "not_run")
     artifact_gate = result(
         "reference_artifacts", GATES[1][1],
-        "passed" if artifacts_ok else "not_run",
-        "Solution and test patch artifacts exist" if artifacts_ok else "Extract reference patches first",
+        artifact_status,
+        "Solution and test patch artifacts exist" if artifacts_ok
+        else "Reference record exists but one or more patch artifacts are missing" if reference is not None
+        else "Extract reference patches first",
     )
 
     checks = {item.get("name"): item for item in (reference or {}).get("checks", [])}

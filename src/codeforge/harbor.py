@@ -584,3 +584,49 @@ class HarborService:
             "failures": failures,
         }
         return status, reward, summary, detail
+
+
+def _safe_test_files(values: object) -> list[str]:
+    if not isinstance(values, list):
+        return []
+    result: list[str] = []
+    for value in values:
+        if not isinstance(value, str) or not value or "\\\\" in value:
+            continue
+        path = Path(value)
+        windows = __import__("pathlib").PureWindowsPath(value)
+        if path.is_absolute() or windows.is_absolute() or windows.drive:
+            continue
+        if any(part in {"", ".", ".."} for part in path.parts):
+            continue
+        normalised = path.as_posix()
+        if normalised not in result:
+            result.append(normalised)
+    return result
+
+
+def _test_dependency_install(pyproject: str) -> str:
+    try:
+        data = tomllib.loads(pyproject) if pyproject.strip() else {}
+    except tomllib.TOMLDecodeError:
+        data = {}
+    groups = data.get("dependency-groups", {})
+    if isinstance(groups, dict):
+        for group in ("tests", "test", "testing"):
+            if group in groups:
+                return "RUN python -m pip install --no-cache-dir --group " + shlex.quote(group)
+    extras = data.get("project", {}).get("optional-dependencies", {})
+    if isinstance(extras, dict):
+        for extra in ("tests", "test", "testing"):
+            if extra in extras:
+                return "RUN python -m pip install --no-cache-dir -e " + shlex.quote(".[" + extra + "]")
+    return "RUN python -m pip install --no-cache-dir pytest"
+
+
+def _runtime_env() -> dict[str, str]:
+    allowed = {
+        "PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "WINDIR", "COMSPEC",
+        "PATHEXT", "TMP", "TEMP", "TMPDIR", "DOCKER_HOST", "DOCKER_CONFIG",
+        "DOCKER_CONTEXT", "XDG_RUNTIME_DIR",
+    }
+    return {key: value for key, value in os.environ.items() if key in allowed}

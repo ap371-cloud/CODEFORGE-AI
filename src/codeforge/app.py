@@ -18,7 +18,8 @@ from .harbor import (
     HarborService,
     HarborTaskNotFound,
     HarborUnavailable,
-)\nfrom .logging import configure_logging, get_logger
+)
+from .logging import configure_logging, get_logger
 from .repository import InvalidRepositoryUrl, RepositoryDirty, RepositoryError, UnsupportedRepository
 from .service import (
     DiscoveryNotReady,
@@ -38,6 +39,7 @@ from .solutions import (
 )
 from .state import StateCorruptError, StateStore
 from .validation import build_validation
+from .reporting import ReportService, ReportTaskNotFound
 
 logger = get_logger("codeforge.api")
 
@@ -58,6 +60,7 @@ def create_app(
     reference: ReferenceService | None = None,
     execution: TestExecutionService | None = None,
     harbor_service: HarborService | None = None,
+    reporting: ReportService | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     configure_logging(settings.logging, settings.project_root / "state" / "codeforge.log")
@@ -68,6 +71,7 @@ def create_app(
     reference = reference or ReferenceService(settings, store)
     execution = execution or TestExecutionService(settings, store)
     harbor_service = harbor_service or HarborService(settings, store)
+    reporting = reporting or ReportService(settings, store)
 
     app = FastAPI(title=settings.app.name, version=__version__)
     app.state.settings = settings
@@ -78,6 +82,7 @@ def create_app(
     app.state.reference = reference
     app.state.execution = execution
     app.state.harbor_service = harbor_service
+    app.state.reporting = reporting
 
     frontend_dir = settings.project_root / "frontend"
     app.mount("/assets", StaticFiles(directory=frontend_dir / "assets"), name="assets")
@@ -291,7 +296,14 @@ def create_app(
             current["reports"].append(report)
 
         store.update(persist)
-        return JSONResponse(snapshot)
+        report_record = reporting.generate(task_id)
+        return JSONResponse({
+            **snapshot,
+            "report": {
+                "download_url": report_record["download_url"],
+                "generated_at": report_record["generated_at"],
+            },
+        })
 
     @app.get("/api/tests/{task_id}")
     def tests(task_id: str) -> dict:
@@ -339,11 +351,32 @@ def create_app(
     def reports() -> dict:
         return {"items": store.load()["reports"], "source": "pipeline"}
 
+    @app.post("/api/reports/{task_id}/generate")
+    def generate_report(task_id: str) -> JSONResponse:
+        try:
+            return JSONResponse(reporting.generate(task_id))
+        except ReportTaskNotFound as exc:
+            return _error(exc.code, str(exc), 404)
+
     @app.get("/api/reports/{task_id}")
-    def report(task_id: str) -> dict:
+    def report(task_id: str) -> JSONResponse:
         for record in store.load()["reports"]:
             if record.get("task_id") == task_id:
-                return record.get("body", record)
-        raise HTTPException(status_code=404, detail={"error": {"code": "report_not_found", "message": f"No report for {task_id}"}})
+                return JSONResponse(record.get("body", record))
+        return _error("report_not_found", f"No report for {task_id}", 404)
+
+    @app.get("/api/reports/{task_id}/download")
+    def download_report(task_id: str) -> FileResponse | JSONResponse:
+        try:
+            path = reporting.path_for(task_id)
+        except ReportTaskNotFound as exc:
+            return _error(exc.code, str(exc), 404)
+        if not path.is_file():
+            return _error("report_not_found", f"No downloadable report for {task_id}", 404)
+        return FileResponse(
+            path,
+            media_type="application/json",
+            filename=f"codeforge-{task_id}-report.json",
+        )
 
     return app

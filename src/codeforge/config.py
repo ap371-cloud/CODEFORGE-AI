@@ -29,6 +29,9 @@ class HarborSettings(BaseModel):
 
 class ExecutionSettings(BaseModel):
     timeout_sec: int = Field(default=300, gt=0)
+    max_total_duration_sec: int = Field(default=1800, gt=0)
+    max_tests: int = Field(default=200, gt=0)
+    log_max_bytes: int = Field(default=200_000, gt=0)
     max_file_size_bytes: int = Field(default=200_000, gt=0)
     max_files_per_repository: int = Field(default=4000, gt=0)
     allow_local_execution: bool = False
@@ -94,6 +97,9 @@ def load_settings(path: Path | None = None) -> Settings:
         ("app", "generated_tasks_dir"): "CODEFORGE_GENERATED_TASKS_DIR",
         ("harbor", "version"): "CODEFORGE_HARBOR_VERSION",
         ("execution", "timeout_sec"): "CODEFORGE_EXECUTION_TIMEOUT_SEC",
+        ("execution", "max_total_duration_sec"): "CODEFORGE_MAX_TEST_DURATION_SEC",
+        ("execution", "max_tests"): "CODEFORGE_MAX_TESTS",
+        ("execution", "log_max_bytes"): "CODEFORGE_TEST_LOG_MAX_BYTES",
         ("execution", "allow_local_execution"): "CODEFORGE_ALLOW_LOCAL_EXECUTION",
         ("execution", "allow_harbor_execution"): "CODEFORGE_ALLOW_HARBOR_EXECUTION",
         ("harbor", "timeout_sec"): "CODEFORGE_HARBOR_TIMEOUT_SEC",
