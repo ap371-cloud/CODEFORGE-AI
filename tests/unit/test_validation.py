@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from codeforge.validation import build_validation
 
 
@@ -26,9 +28,13 @@ def test_validation_keeps_missing_evidence_not_run() -> None:
     assert all(item["status"] in {"passed", "failed", "not_run"} for item in snapshot["items"])
 
 
-def test_validation_requires_harbor_and_reference_execution_to_pass() -> None:
+def test_validation_requires_harbor_and_reference_execution_to_pass(tmp_path: Path) -> None:
+    solution_patch = tmp_path / "solution.patch"
+    tests_patch = tmp_path / "tests.patch"
+    solution_patch.write_text("diff --git a/src/example.py b/src/example.py\\n", encoding="utf-8")
+    tests_patch.write_text("diff --git a/tests/test_example.py b/tests/test_example.py\\n", encoding="utf-8")
     reference = {
-        "artifacts": {"solution_patch": "/missing/solution.patch", "tests_patch": "/missing/tests.patch"},
+        "artifacts": {"solution_patch": str(solution_patch), "tests_patch": str(tests_patch)},
         "checks": [
             {"name": "solution_applies_at_base", "passed": True, "detail": "ok"},
             {"name": "tests_apply_at_base", "passed": True, "detail": "ok"},

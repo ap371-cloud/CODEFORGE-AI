@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -366,7 +366,7 @@ def create_app(
         return _error("report_not_found", f"No report for {task_id}", 404)
 
     @app.get("/api/reports/{task_id}/download")
-    def download_report(task_id: str) -> FileResponse | JSONResponse:
+    def download_report(task_id: str) -> Response:
         try:
             path = reporting.path_for(task_id)
         except ReportTaskNotFound as exc:

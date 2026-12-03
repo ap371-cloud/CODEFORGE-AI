@@ -121,7 +121,7 @@ class HarborService:
 
     def generate(self, task_id: str) -> dict:
         task, entry, repository_path, solution_patch, tests_patch = self._context(task_id)
-        package_root = self.settings.path("generated_tasks") / task_id
+        package_root = self.settings.path("generated_tasks_dir") / task_id
         package_path = package_root / "harbor_task"
         package_root.mkdir(parents=True, exist_ok=True)
 
@@ -416,7 +416,7 @@ class HarborService:
         reference = state["references"].get(task_id)
         if reference is None:
             raise HarborReferenceMissing("Extract the reference solution before creating a Harbor package.")
-        artifacts_root = self.settings.path("generated_tasks").resolve() / task_id
+        artifacts_root = self.settings.path("generated_tasks_dir").resolve() / task_id
         artifacts = reference.get("artifacts", {})
         solution_patch = self._artifact_path(artifacts.get("solution_patch"), artifacts_root)
         tests_patch = self._artifact_path(artifacts.get("tests_patch"), artifacts_root)
@@ -507,7 +507,7 @@ class HarborService:
         return record
 
     def _package_path(self, record: dict) -> Path:
-        root = self.settings.path("generated_tasks").resolve()
+        root = self.settings.path("generated_tasks_dir").resolve()
         try:
             package = Path(record.get("package_path", "")).resolve(strict=True)
             package.relative_to(root)
