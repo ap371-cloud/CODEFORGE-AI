@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from .config import Settings
-from .execution import execute_reference_tests
+from .execution import TestExecutionUnavailable, execute_reference_tests
 from .repository import RepositoryManager
 from .state import StateStore
 
@@ -21,6 +21,10 @@ class TestExecutionService:
         self.manager = manager or RepositoryManager(settings)
 
     def run(self, task_id: str) -> dict:
+        if not self.settings.execution.allow_local_execution:
+            raise TestExecutionUnavailable(
+                "Local test execution is disabled. Enable execution.allow_local_execution only for trusted repositories."
+            )
         state = self.store.load()
         task = next((item for item in state["tasks"] if item.get("id") == task_id), None)
         if task is None:
