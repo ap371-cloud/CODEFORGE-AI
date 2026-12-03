@@ -1,0 +1,9 @@
+allowed_hosts:
+  - github.com
+
+supported:
+  - id: click
+    url: https://github.com/pallets/click
+    name: pallets/click
+    language: python
+    baseline_ref: null

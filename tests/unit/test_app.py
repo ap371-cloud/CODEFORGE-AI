@@ -1,0 +1,85 @@
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from codeforge.app import create_app
+from codeforge.config import PROJECT_ROOT, load_settings
+from codeforge.state import StateStore
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> TestClient:
+    settings = load_settings()
+    app_settings = settings.app.model_copy(update={"data_dir": str(tmp_path / "state")})
+    scoped = settings.model_copy(update={"app": app_settings})
+    return TestClient(create_app(settings=scoped, store=StateStore(tmp_path / "state" / "pipeline.json")))
+
+
+def test_index_serves_frontend(client: TestClient) -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "CODEFORGE AI" in response.text
+
+
+def test_meta_has_no_fabricated_capabilities(client: TestClient) -> None:
+    body = client.get("/api/meta").json()
+    assert body["demo_mode"] is False
+    assert body["harbor_version"] == "0.25.0"
+    assert body["capabilities"] == {"pipeline": False, "harbor_execution": False}
+
+
+def test_health_reports_real_state(client: TestClient) -> None:
+    body = client.get("/api/health").json()
+    assert body["status"] == "ok"
+    assert body["counts"]["repositories"] == 0
+
+
+def test_collections_start_empty(client: TestClient) -> None:
+    for path in ("/api/repositories", "/api/candidates", "/api/tasks", "/api/harbor/packages", "/api/reports"):
+        body = client.get(path).json()
+        assert body["items"] == []
+        assert body["source"] == "pipeline"
+
+
+def test_not_implemented_endpoints_are_explicit(client: TestClient) -> None:
+    for path in ("/api/repositories", "/api/tasks/generate"):
+        response = client.post(path, json={})
+        assert response.status_code == 501
+        assert response.json()["error"]["code"] == "not_implemented"
+
+
+def test_candidate_filters(client: TestClient) -> None:
+    app = client.app
+    store = app.state.store
+    store.update(lambda state: state["candidates"].extend([
+        {"id": "a", "repository_id": "click", "category": "validation", "title": "Range bounds", "summary": "Bounds"},
+        {"id": "b", "repository_id": "zod", "category": "parsing", "title": "Date parse", "summary": "Dates"},
+    ]))
+    assert len(client.get("/api/candidates?repository_id=click").json()["items"]) == 1
+    assert len(client.get("/api/candidates?category=parsing").json()["items"]) == 1
+    assert len(client.get("/api/candidates?query=range").json()["items"]) == 1
+
+
+def test_validation_and_report_missing_states(client: TestClient) -> None:
+    assert client.get("/api/validation/task_001").json()["items"] == []
+    assert client.get("/api/tests/task_001").json()["source"] == "pipeline"
+    assert client.get("/api/reports/task_001").status_code == 404
+
+
+def test_corrupt_state_returns_structured_error(tmp_path: Path) -> None:
+    state_path = tmp_path / "pipeline.json"
+    state_path.write_text("{broken", encoding="utf-8")
+    settings = load_settings()
+    app_settings = settings.app.model_copy(update={"data_dir": str(tmp_path)})
+    scoped = settings.model_copy(update={"app": app_settings})
+    client = TestClient(create_app(settings=scoped, store=StateStore(state_path)))
+    response = client.get("/api/repositories")
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "state_corrupt"
+
+
+def test_static_assets_are_served(client: TestClient) -> None:
+    assert client.get("/assets/app.js").status_code == 200
+    assert client.get("/assets/styles.css").status_code == 200
+    assert (PROJECT_ROOT / "frontend" / "index.html").is_file()

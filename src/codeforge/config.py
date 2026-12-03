@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, Field, ValidationError
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_SETTINGS_PATH = PROJECT_ROOT / "config" / "settings.yaml"
+DEFAULT_REPOSITORY_PATH = PROJECT_ROOT / "config" / "repository.yaml"
+
+
+class AppSettings(BaseModel):
+    name: str
+    version: str
+    data_dir: str = "state"
+    reports_dir: str = "reports"
+    repositories_dir: str = "repositories"
+    generated_tasks_dir: str = "generated_tasks"
+
+
+class HarborSettings(BaseModel):
+    version: str
+    package_schema_version: str = "1.4"
+
+
+class ExecutionSettings(BaseModel):
+    timeout_sec: int = Field(default=300, gt=0)
+    max_file_size_bytes: int = Field(default=200_000, gt=0)
+    max_files_per_repository: int = Field(default=4000, gt=0)
+
+
+class LoggingSettings(BaseModel):
+    level: str = "INFO"
+    json_output: bool = True
+
+
+class Settings(BaseModel):
+    app: AppSettings
+    harbor: HarborSettings
+    execution: ExecutionSettings
+    logging: LoggingSettings
+    project_root: Path = PROJECT_ROOT
+
+    def path(self, key: str) -> Path:
+        return self.project_root / getattr(self.app, key)
+
+
+class RepositoryEntry(BaseModel):
+    id: str
+    url: str
+    name: str
+    language: str
+    baseline_ref: str | None = None
+
+
+class RepositoryCatalog(BaseModel):
+    allowed_hosts: list[str]
+    supported: list[RepositoryEntry]
+
+
+def _read_yaml(path: Path) -> dict[str, Any]:
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"Configuration file not found: {path}") from exc
+    data = yaml.safe_load(raw)
+    if not isinstance(data, dict):
+        raise ValueError(f"Configuration root must be a mapping: {path}")
+    return data
+
+
+def _coerce(raw: str, current: Any) -> Any:
+    if isinstance(current, bool):
+        return raw.strip().lower() in {"1", "true", "yes", "on"}
+    if isinstance(current, int):
+        return int(raw)
+    return raw
+
+
+def load_settings(path: Path | None = None) -> Settings:
+    config_path = path or DEFAULT_SETTINGS_PATH
+    data = _read_yaml(config_path)
+
+    overrides = {
+        ("app", "data_dir"): "CODEFORGE_DATA_DIR",
+        ("app", "reports_dir"): "CODEFORGE_REPORTS_DIR",
+        ("app", "repositories_dir"): "CODEFORGE_REPOSITORIES_DIR",
+        ("app", "generated_tasks_dir"): "CODEFORGE_GENERATED_TASKS_DIR",
+        ("harbor", "version"): "CODEFORGE_HARBOR_VERSION",
+        ("execution", "timeout_sec"): "CODEFORGE_EXECUTION_TIMEOUT_SEC",
+        ("logging", "level"): "CODEFORGE_LOG_LEVEL",
+        ("logging", "json_output"): "CODEFORGE_JSON_LOGS",
+    }
+    for (section, key), env_name in overrides.items():
+        if env_name in os.environ:
+            current = data.get(section, {}).get(key, "")
+            data.setdefault(section, {})[key] = _coerce(os.environ[env_name], current)
+
+    try:
+        return Settings.model_validate(data)
+    except ValidationError as exc:
+        raise ValueError(f"Invalid settings in {config_path}: {exc}") from exc
+
+
+def load_repository_catalog(path: Path | None = None) -> RepositoryCatalog:
+    config_path = path or DEFAULT_REPOSITORY_PATH
+    data = _read_yaml(config_path)
+    try:
+        return RepositoryCatalog.model_validate(data)
+    except ValidationError as exc:
+        raise ValueError(f"Invalid repository catalog in {config_path}: {exc}") from exc

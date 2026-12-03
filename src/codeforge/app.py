@@ -1,0 +1,138 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import __version__
+from .config import Settings, load_settings
+from .logging import configure_logging, get_logger
+from .state import StateCorruptError, StateStore
+
+logger = get_logger("codeforge.api")
+
+
+def _error(code: str, message: str, status_code: int = 400, details: dict | None = None) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code,
+        content={"error": {"code": code, "message": message, "details": details}},
+    )
+
+
+def create_app(settings: Settings | None = None, store: StateStore | None = None) -> FastAPI:
+    settings = settings or load_settings()
+    configure_logging(settings.logging, settings.project_root / "state" / "codeforge.log")
+    store = store or StateStore(settings.path("data_dir") / "pipeline.json")
+
+    app = FastAPI(title=settings.app.name, version=__version__)
+    app.state.settings = settings
+    app.state.store = store
+
+    frontend_dir = settings.project_root / "frontend"
+    app.mount("/assets", StaticFiles(directory=frontend_dir / "assets"), name="assets")
+
+    @app.exception_handler(StateCorruptError)
+    async def state_corrupt_handler(_request, exc: StateCorruptError) -> JSONResponse:
+        logger.error("state file rejected", extra={"context": {"path": str(exc.path)}})
+        return _error("state_corrupt", str(exc), 500, {"path": str(exc.path)})
+
+    @app.get("/", include_in_schema=False)
+    def index() -> FileResponse:
+        return FileResponse(frontend_dir / "index.html")
+
+    @app.get("/api/health")
+    def health() -> dict:
+        state = store.load()
+        return {
+            "status": "ok",
+            "state_file": str(store.path),
+            "counts": {
+                "repositories": len(state["repositories"]),
+                "candidates": len(state["candidates"]),
+                "tasks": len(state["tasks"]),
+            },
+        }
+
+    @app.get("/api/meta")
+    def meta() -> dict:
+        return {
+            "product": settings.app.name,
+            "version": __version__,
+            "harbor_version": settings.harbor.version,
+            "demo_mode": False,
+            "capabilities": {
+                "pipeline": False,
+                "harbor_execution": False,
+            },
+        }
+
+    @app.get("/api/repositories")
+    def repositories() -> dict:
+        return {"items": store.load()["repositories"], "source": "pipeline"}
+
+    @app.post("/api/repositories")
+    def register_repository() -> JSONResponse:
+        return _error(
+            "not_implemented",
+            "Repository registration is implemented in Phase 4, not yet in this build.",
+            501,
+        )
+
+    @app.get("/api/candidates")
+    def candidates(
+        repository_id: str | None = None,
+        category: str | None = None,
+        query: str | None = None,
+    ) -> dict:
+        items = store.load()["candidates"]
+        if repository_id:
+            items = [item for item in items if item.get("repository_id") == repository_id]
+        if category:
+            items = [item for item in items if item.get("category") == category]
+        if query:
+            needle = query.casefold()
+            items = [
+                item
+                for item in items
+                if needle in f"{item.get('title', '')} {item.get('summary', '')} {item.get('category', '')}".casefold()
+            ]
+        return {"items": items, "source": "pipeline"}
+
+    @app.get("/api/tasks")
+    def tasks() -> dict:
+        return {"items": store.load()["tasks"], "source": "pipeline"}
+
+    @app.post("/api/tasks/generate")
+    def generate_tasks() -> JSONResponse:
+        return _error(
+            "not_implemented",
+            "Task generation is implemented after repository analysis, not yet in this build.",
+            501,
+        )
+
+    @app.get("/api/validation/{task_id}")
+    def validation(task_id: str) -> dict:
+        return {"items": store.load()["validation"].get(task_id, []), "source": "pipeline"}
+
+    @app.get("/api/tests/{task_id}")
+    def tests(task_id: str) -> dict:
+        return {**store.load()["tests"].get(task_id, {}), "source": "pipeline"}
+
+    @app.get("/api/harbor/packages")
+    def harbor_packages() -> dict:
+        return {"items": store.load()["harbor_packages"], "source": "pipeline"}
+
+    @app.get("/api/reports")
+    def reports() -> dict:
+        return {"items": store.load()["reports"], "source": "pipeline"}
+
+    @app.get("/api/reports/{task_id}")
+    def report(task_id: str) -> dict:
+        for record in store.load()["reports"]:
+            if record.get("task_id") == task_id:
+                return record.get("body", record)
+        raise HTTPException(status_code=404, detail={"error": {"code": "report_not_found", "message": f"No report for {task_id}"}})
+
+    return app

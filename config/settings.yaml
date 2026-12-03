@@ -1,0 +1,20 @@
+app:
+  name: CodeForge AI
+  version: 0.1.0
+  data_dir: state
+  reports_dir: reports
+  repositories_dir: repositories
+  generated_tasks_dir: generated_tasks
+
+harbor:
+  version: 0.25.0
+  package_schema_version: "1.4"
+
+execution:
+  timeout_sec: 300
+  max_file_size_bytes: 200000
+  max_files_per_repository: 4000
+
+logging:
+  level: INFO
+  json_output: true
