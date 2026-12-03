@@ -30,6 +30,7 @@ class ExecutionSettings(BaseModel):
     timeout_sec: int = Field(default=300, gt=0)
     max_file_size_bytes: int = Field(default=200_000, gt=0)
     max_files_per_repository: int = Field(default=4000, gt=0)
+    allow_local_execution: bool = False
 
 
 class LoggingSettings(BaseModel):
@@ -91,6 +92,7 @@ def load_settings(path: Path | None = None) -> Settings:
         ("app", "generated_tasks_dir"): "CODEFORGE_GENERATED_TASKS_DIR",
         ("harbor", "version"): "CODEFORGE_HARBOR_VERSION",
         ("execution", "timeout_sec"): "CODEFORGE_EXECUTION_TIMEOUT_SEC",
+        ("execution", "allow_local_execution"): "CODEFORGE_ALLOW_LOCAL_EXECUTION",
         ("logging", "level"): "CODEFORGE_LOG_LEVEL",
         ("logging", "json_output"): "CODEFORGE_JSON_LOGS",
     }
