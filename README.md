@@ -38,4 +38,4 @@ Do not enable local execution for untrusted repositories or public deployments. 
 
 ## Current limitations
 
-The full eight-gate validation pipeline, Harbor package lint/execution, and automated report generation are not complete. A successful reference-test run alone never marks a task as fully validated.
+The eight-gate validation snapshot and JSON report persistence are implemented. Harbor package generation, linting, and isolated execution remain incomplete; the Harbor gate stays `not_run` until real execution evidence is available. A successful reference-test run alone never marks a task as fully validated. Run `POST /api/validation/{task_id}/run` to record the eight-gate snapshot; the task is marked validated only when every gate has passed.
