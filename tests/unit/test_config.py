@@ -31,8 +31,9 @@ def test_environment_override(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
 def test_repository_catalog() -> None:
     catalog = load_repository_catalog()
     assert DEFAULT_REPOSITORY_PATH.exists()
-    assert catalog.supported[0].name == "pallets/click"
-    assert catalog.supported[0].baseline_ref is None
+    click = catalog.supported[0]
+    assert click.name == "pallets/click"
+    assert click.baseline_ref and len(click.baseline_ref) == 40
     assert "github.com" in catalog.allowed_hosts
 
 

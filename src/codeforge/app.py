@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from .config import Settings, load_settings
 from .logging import configure_logging, get_logger
+from .repository import InvalidRepositoryUrl, RepositoryDirty, RepositoryError, UnsupportedRepository
+from .service import RepositoryService
 from .state import StateCorruptError, StateStore
 
 logger = get_logger("codeforge.api")
@@ -21,14 +23,20 @@ def _error(code: str, message: str, status_code: int = 400, details: dict | None
     )
 
 
-def create_app(settings: Settings | None = None, store: StateStore | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    store: StateStore | None = None,
+    service: RepositoryService | None = None,
+) -> FastAPI:
     settings = settings or load_settings()
     configure_logging(settings.logging, settings.project_root / "state" / "codeforge.log")
     store = store or StateStore(settings.path("data_dir") / "pipeline.json")
+    service = service or RepositoryService(settings, store)
 
     app = FastAPI(title=settings.app.name, version=__version__)
     app.state.settings = settings
     app.state.store = store
+    app.state.service = service
 
     frontend_dir = settings.project_root / "frontend"
     app.mount("/assets", StaticFiles(directory=frontend_dir / "assets"), name="assets")
@@ -64,6 +72,7 @@ def create_app(settings: Settings | None = None, store: StateStore | None = None
             "demo_mode": False,
             "capabilities": {
                 "pipeline": False,
+                "repository_analysis": True,
                 "harbor_execution": False,
             },
         }
@@ -73,12 +82,21 @@ def create_app(settings: Settings | None = None, store: StateStore | None = None
         return {"items": store.load()["repositories"], "source": "pipeline"}
 
     @app.post("/api/repositories")
-    def register_repository() -> JSONResponse:
-        return _error(
-            "not_implemented",
-            "Repository registration is implemented in Phase 4, not yet in this build.",
-            501,
-        )
+    def register_repository(payload: dict = Body(...)) -> JSONResponse:
+        url = payload.get("url")
+        if not isinstance(url, str) or not url.strip():
+            return _error("invalid_repository_url", "Body must contain a non-empty url", 400)
+        try:
+            record = service.register(url.strip())
+        except InvalidRepositoryUrl as exc:
+            return _error(exc.code, str(exc), 400)
+        except UnsupportedRepository as exc:
+            return _error(exc.code, str(exc), 400)
+        except RepositoryDirty as exc:
+            return _error(exc.code, str(exc), 409)
+        except RepositoryError as exc:
+            return _error(exc.code, str(exc), 502)
+        return JSONResponse(record)
 
     @app.get("/api/candidates")
     def candidates(

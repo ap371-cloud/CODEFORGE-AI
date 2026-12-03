@@ -33,6 +33,8 @@ class RepositoryRecord(BaseModel):
     source_dirs: list[str] = Field(default_factory=list)
     test_dirs: list[str] = Field(default_factory=list)
     dependencies: list[str] = Field(default_factory=list)
+    analysis: dict = Field(default_factory=dict)
+    local_path: str | None = None
     checked_at: datetime | None = None
     failure_reason: str | None = None
 

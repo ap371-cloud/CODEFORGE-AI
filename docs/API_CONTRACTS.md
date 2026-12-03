@@ -25,10 +25,13 @@ These contracts are written before endpoint implementation. The frontend prototy
   "demo_mode": false,
   "capabilities": {
     "pipeline": false,
+    "repository_analysis": true,
     "harbor_execution": false
   }
 }
 ```
+
+Capabilities report what is implemented in this build. `repository_analysis` is true because clone, baseline pinning, and AST analysis are real; `pipeline` stays false until discovery and generation exist.
 
 ### Repository
 
@@ -46,6 +49,8 @@ These contracts are written before endpoint implementation. The frontend prototy
       "source_dirs": [],
       "test_dirs": [],
       "dependencies": [],
+      "analysis": {},
+      "local_path": null,
       "checked_at": null
     }
   ],
@@ -53,7 +58,43 @@ These contracts are written before endpoint implementation. The frontend prototy
 }
 ```
 
-`POST /api/repositories` body: `{ "url": string }`. Response: repository object. Invalid URL returns `invalid_repository_url`.
+`POST /api/repositories` body: `{ "url": string }`. The URL must be HTTPS on an allowed host and must match an entry in `config/repository.yaml`; arbitrary repositories are rejected before any network work.
+
+The call is synchronous: it clones if the checkout is missing, verifies `origin`, detaches at the pinned baseline commit, re-checks the working tree, and analyzes the result. Response: the repository object above.
+
+| Case | Status | `error.code` |
+| --- | --- | --- |
+| Missing body or URL | 400 | `invalid_repository_url` |
+| Non-HTTPS or unapproved host | 400 | `invalid_repository_url` |
+| Valid GitHub URL not in the catalog | 400 | `unsupported_repository` |
+| Pinned checkout has tracked changes | 409 | `repository_dirty` |
+| Git clone/checkout/identity failure | 502 | `git_failed` |
+
+`analysis` is a summary produced by the AST/scan pass:
+
+```json
+{
+  "module_count": 91,
+  "class_count": 178,
+  "function_count": 1915,
+  "source_module_count": 31,
+  "source_class_count": 91,
+  "source_function_count": 671,
+  "primary_source_dir": "src/click",
+  "files_seen": 179,
+  "files_parsed": 91,
+  "files_skipped": 88,
+  "truncated": false,
+  "third_party_imports": ["typing_extensions"],
+  "dependency_groups": {"tests": ["pytest"], "dev": ["ruff"]},
+  "entry_points": [],
+  "test_command": "python -m pytest",
+  "syntax_errors": [],
+  "metadata_errors": []
+}
+```
+
+Counts include test and example modules; the `source_*` fields exclude test files and `docs/`. `baseline_commit` is always the SHA that `git rev-parse HEAD` returned after checkout, never a branch name.
 
 ### Candidates
 

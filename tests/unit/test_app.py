@@ -26,7 +26,11 @@ def test_meta_has_no_fabricated_capabilities(client: TestClient) -> None:
     body = client.get("/api/meta").json()
     assert body["demo_mode"] is False
     assert body["harbor_version"] == "0.25.0"
-    assert body["capabilities"] == {"pipeline": False, "harbor_execution": False}
+    assert body["capabilities"] == {
+        "pipeline": False,
+        "repository_analysis": True,
+        "harbor_execution": False,
+    }
 
 
 def test_health_reports_real_state(client: TestClient) -> None:
@@ -43,10 +47,55 @@ def test_collections_start_empty(client: TestClient) -> None:
 
 
 def test_not_implemented_endpoints_are_explicit(client: TestClient) -> None:
-    for path in ("/api/repositories", "/api/tasks/generate"):
-        response = client.post(path, json={})
-        assert response.status_code == 501
-        assert response.json()["error"]["code"] == "not_implemented"
+    response = client.post("/api/tasks/generate", json={})
+    assert response.status_code == 501
+    assert response.json()["error"]["code"] == "not_implemented"
+
+    response = client.post("/api/repositories", json={})
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_repository_url"
+
+
+def test_repository_registration_rejects_non_catalog_urls(client: TestClient) -> None:
+    response = client.post("/api/repositories", json={"url": "http://github.com/pallets/click"})
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_repository_url"
+
+    response = client.post("/api/repositories", json={"url": "https://gitlab.com/pallets/click"})
+    assert response.status_code == 400
+
+    response = client.post("/api/repositories", json={"url": "https://github.com/other/project"})
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "unsupported_repository"
+
+
+def test_repository_registration_returns_service_record(tmp_path: Path) -> None:
+    record = {
+        "id": "click",
+        "url": "https://github.com/pallets/click",
+        "name": "pallets/click",
+        "analysis_status": "analyzed",
+        "baseline_commit": "a" * 40,
+    }
+
+    class StubService:
+        def register(self, url: str) -> dict:
+            assert url == record["url"]
+            return record
+
+    settings = load_settings()
+    app_settings = settings.app.model_copy(update={"data_dir": str(tmp_path / "state")})
+    scoped = settings.model_copy(update={"app": app_settings})
+    client = TestClient(
+        create_app(
+            settings=scoped,
+            store=StateStore(tmp_path / "state" / "pipeline.json"),
+            service=StubService(),
+        )
+    )
+    response = client.post("/api/repositories", json={"url": record["url"]})
+    assert response.status_code == 200
+    assert response.json()["baseline_commit"] == "a" * 40
 
 
 def test_candidate_filters(client: TestClient) -> None:

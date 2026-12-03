@@ -23,6 +23,9 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--reload", action="store_true")
 
     subparsers.add_parser("init-state", help="create or verify the pipeline state file")
+
+    sync = subparsers.add_parser("sync", help="clone, pin the baseline, and analyze a catalog repository")
+    sync.add_argument("repository_id", help="catalog id, for example: click")
     return parser
 
 
@@ -36,6 +39,23 @@ def main(argv: list[str] | None = None) -> int:
         state = store.load()
         store.update(lambda _: state)
         print(f"State ready: {store.path} (schema {state['schema_version']})")
+        return 0
+
+    if args.command == "sync":
+        from .repository import RepositoryError
+        from .service import RepositoryService
+
+        service = RepositoryService(settings, store)
+        try:
+            entry = service.manager.entry_for_id(args.repository_id)
+            record = service.register(entry.url)
+        except RepositoryError as exc:
+            print(f"{exc.code}: {exc}")
+            return 1
+        print(f"{record['name']} @ {record['baseline_commit']}")
+        print(f"source: {', '.join(record['source_dirs']) or 'none'}")
+        print(f"tests:  {', '.join(record['test_dirs']) or 'none'}")
+        print(f"modules: {record['analysis']['module_count']}  functions: {record['analysis']['function_count']}")
         return 0
 
     if args.command == "serve":

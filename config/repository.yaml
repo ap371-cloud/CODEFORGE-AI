@@ -6,4 +6,4 @@ supported:
     url: https://github.com/pallets/click
     name: pallets/click
     language: python
-    baseline_ref: null
+    baseline_ref: 08b803cf32ceb2ae6a772c62d5da42757a897d44

@@ -1,22 +1,22 @@
 # Development Status
 
-Last updated: Phase 3 complete — 2026-12-03
+Last updated: Phase 4 complete — 2026-12-03
 
 ## Current milestone
 
-Python backend foundation is running and verified against the real frontend. Repository acquisition is next.
+Repository acquisition and analysis work end to end against the real `pallets/click` checkout. Discovery is next.
 
 ## Modules
 
 | Area | State | Notes |
 | --- | --- | --- |
 | Product context / design brief | Complete | `PRODUCT.md`, pinned direction, surface brief |
-| API contracts | Complete | `docs/API_CONTRACTS.md`; frontend consumes these shapes |
+| API contracts | Complete | `docs/API_CONTRACTS.md`; repository endpoints now implemented |
 | Frontend pages | Complete | 8 hash-routed views in `frontend/` |
-| Frontend verification | Complete | Routes, filters, selection, tabs, URL validation, responsive checks, detector clean |
+| Frontend verification | Complete | Live-backend run: 8/8 routes, 0 console errors, no overflow at 1440px and 390px |
 | Python foundation | Complete | FastAPI app, config, models, logging, state store, CLI |
-| Repository manager | Pending | Clone, verify, pin baseline |
-| Repository analyzer | Pending | AST + structure + dependency analysis |
+| Repository manager | Complete | Catalog gate, clone, origin verification, detached baseline pin |
+| Repository analyzer | Complete | AST structure, source/test discovery, dependency metadata |
 | Feature discovery | Pending | History-grounded, verified candidates |
 | Task generator | Pending | Deterministic structured tasks |
 | Reference solution + tests | Pending | Isolated worktrees, real execution |
@@ -44,20 +44,42 @@ Python backend foundation is running and verified against the real frontend. Rep
 - `config/settings.yaml`, `config/repository.yaml`.
 - `tests/unit/` — 21 tests across config, logging, state, and API.
 
+## Completed in Phase 4
+
+- `src/codeforge/repository.py` — HTTPS/host/catalog gate, atomic clone, origin check, dirty-tree guard, detached baseline checkout.
+- `src/codeforge/analysis.py` — bounded walk, AST parse, source/test/package discovery, import classification, dependency and script metadata.
+- `src/codeforge/service.py` — registration orchestration, failure recording, state upsert.
+- `src/codeforge/app.py` — `POST /api/repositories` now performs the real flow; `repository_analysis` capability enabled.
+- `src/codeforge/main.py` — `sync <repository-id>` command.
+- `config/repository.yaml` — baseline pinned to `08b803cf32ceb2ae6a772c62d5da42757a897d44`.
+- `docs/REPOSITORY_ANALYSIS.md` — acquisition and analysis rules.
+- `frontend/assets/app.js` — repository form gates on `repository_analysis`; directory cells join with commas instead of escaped `<br>`.
+- New tests for URL normalization, catalog enforcement, checkout pinning, dirty/foreign checkouts, analysis structure, syntax errors, and file limits.
+
+## Real repository facts
+
+- Clone: `https://github.com/pallets/click` at `08b803cf32ceb2ae6a772c62d5da42757a897d44` (`Python 3.11 cleanups (#3921)`, 2026-11-16).
+- Source packages: `src/click`, plus `examples/complex/*`.
+- Test directories: `tests`, `tests/test_exceptions`, `tests/test_types`, `tests/test_utils`.
+- Analyzer: 179 files seen, 91 Python modules parsed, 88 non-Python files skipped, 0 syntax errors.
+- Production code (excluding tests and `docs/`): 31 modules, 91 classes, 671 function definitions.
+- Runtime dependencies: none declared. Dev groups include `pytest`, `ruff`, `mypy`, `pyright`.
+- Pytest command detected: `python -m pytest`.
+
 ## Known environment constraints
 
 - Docker CLI absent; WSL not installed. Harbor trial execution cannot be verified here yet.
 - Python 3.14.6 installed; Harbor v0.25.0 requires Python >=3.12.
-- `pallets/click` baseline SHA must come from a real clone, never fabricated.
+- `pallets/click` requires Python >=3.11, so it can run under the installed interpreter.
 
 ## Latest successful verification
 
-- `python -m pytest -q` → 21 passed, 1 third-party deprecation warning.
-- Live server on `http://127.0.0.1:8001/`: status reads `LIVE BACKEND`, demo banner hidden, empty-state pages render, 0 console errors.
-- `/api/meta` → `demo_mode: false`, `capabilities.pipeline: false`, `harbor_version: "0.25.0"`.
-- `/api/health` → `status: ok`, 0 repositories in an empty state.
-- Frontend regression after wiring: 8/8 routes load against the live API.
+- `python -m pytest -q` → 34 passed, 1 third-party deprecation warning.
+- `python -m codeforge.main sync click` → pinned SHA above, real directory and module counts.
+- Live API on `http://127.0.0.1:8002/`: `POST /api/repositories` with the click URL returned `analyzed`; unsupported URL returned `400 unsupported_repository`.
+- Live UI on the same server: repository table shows the real SHA, comma-separated source/test directories, `0 detected` dependencies; form submission returned `Repository registered`; 0 console errors.
+- Route and viewport regression: 8/8 routes loaded, no horizontal overflow at 1440px or 390px.
 
 ## Next milestone
 
-Phase 4: repository manager and analyzer — clone `pallets/click`, verify remote identity, pin the real baseline SHA, then extract package structure, source/test directories, and declared dependencies.
+Phase 5: history-grounded feature discovery. Mine real commits from the pinned baseline, extract changed-file and behaviour evidence, reject duplicates and already-solved candidates, and verify each surviving candidate against the baseline implementation and tests.

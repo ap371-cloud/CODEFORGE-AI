@@ -361,8 +361,8 @@ function renderRepositories() {
           <tbody>${repo ? `<tr>
             <td class="primary-cell">${esc(repo.name)}<div class="mono">${esc(repo.url)}</div></td>
             <td class="mono">${esc(repo.baseline_commit || "not pinned")}</td>
-            <td class="mono">${esc((repo.source_dirs || []).join("<br>") || "—")}</td>
-            <td class="mono">${esc((repo.test_dirs || []).join("<br>") || "—")}</td>
+            <td class="mono">${esc((repo.source_dirs || []).join(", ") || "—")}</td>
+            <td class="mono">${esc((repo.test_dirs || []).join(", ") || "—")}</td>
             <td>${(repo.dependencies || []).length} detected</td>
             <td>${badge(repo.analysis_status)}</td>
           </tr>` : `<tr><td colspan="6">${emptyState("No repository registered", "Add a GitHub URL above.")}</td></tr>`}</tbody>
@@ -686,7 +686,7 @@ document.addEventListener("submit", async (event) => {
   try { parsed = new URL(input.value); } catch { setMessage("Enter a valid absolute repository URL", "error"); return; }
   if (parsed.protocol !== "https:") { setMessage("Only HTTPS repository URLs are accepted", "error"); return; }
   if (parsed.hostname !== "github.com") { setMessage("Only github.com repositories are currently supported", "error"); return; }
-  if (window.CODEFORGE_DEMO || !state.meta?.capabilities?.pipeline) {
+  if (window.CODEFORGE_DEMO || !state.meta?.capabilities?.repository_analysis) {
     setMessage("URL is valid. Repository analysis requires the Python backend.", "ok");
     return;
   }
