@@ -62,7 +62,7 @@ def test_reference_tests_execute_and_logs_are_persisted(tmp_path: Path) -> None:
     )
 
     assert result["status"] == "passed"
-    assert result["summary"] == {"total": 4, "passed": 4, "failed": 0}
+    assert result["summary"] == {"total": 5, "passed": 5, "failed": 0}
     assert [row["status"] for row in result["tests"]["feature"]] == ["passed", "passed", "passed"]
     assert [row["status"] for row in result["tests"]["negative"]] == ["passed"]
     assert all(Path(row["log_path"]).is_file() for group in result["tests"].values() for row in group)
