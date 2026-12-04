@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -105,6 +106,66 @@ def test_harbor_package_generation_creates_valid_task_tree(tmp_path: Path) -> No
     assert package["lint_status"] == "not_run"
     assert package["execution_status"] == "not_run"
     assert store.load()["harbor_packages"][0]["task_id"] == "task_demo"
+
+
+def test_harbor_accepts_eval_level_reward_stats(tmp_path: Path) -> None:
+    result = tmp_path / "result.json"
+    result.write_text(
+        json.dumps({
+            "n_total_trials": 1,
+            "stats": {
+                "n_completed_trials": 1,
+                "n_errored_trials": 0,
+                "evals": {
+                    "oracle__adhoc": {
+                        "n_trials": 1,
+                        "n_errors": 0,
+                        "metrics": [{"mean": 1.0}],
+                        "reward_stats": {"reward": {"1.0": ["task_demo__abc"]}},
+                        "exception_stats": {},
+                    }
+                },
+            },
+        }),
+        encoding="utf-8",
+    )
+
+    status, reward, summary, detail = HarborService._read_job_result(None, result)
+
+    assert status == "passed"
+    assert reward == 1.0
+    assert summary["reward"] == 1.0
+    assert summary["failures"] == []
+    assert "passed with reward 1.0" in detail
+
+
+def test_harbor_rejects_zero_eval_level_reward(tmp_path: Path) -> None:
+    result = tmp_path / "result.json"
+    result.write_text(
+        json.dumps({
+            "n_total_trials": 1,
+            "stats": {
+                "n_completed_trials": 1,
+                "n_errored_trials": 0,
+                "evals": {
+                    "oracle__adhoc": {
+                        "n_trials": 1,
+                        "n_errors": 0,
+                        "reward_stats": {"reward": {"0.0": ["task_demo__abc"]}},
+                        "exception_stats": {},
+                    }
+                },
+            },
+        }),
+        encoding="utf-8",
+    )
+
+    status, reward, summary, detail = HarborService._read_job_result(None, result)
+
+    assert status == "failed"
+    assert reward == 0.0
+    assert summary["failures"] == ["Harbor reward was 0.000, not 1.0"]
+    assert "not 1.0" in detail
 
 
 def test_harbor_verification_targets_use_extracted_class_and_file_targets() -> None:

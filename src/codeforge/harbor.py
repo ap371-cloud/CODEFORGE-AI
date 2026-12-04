@@ -589,12 +589,41 @@ class HarborService:
             else:
                 failures.append("Trial did not record a numeric verifier reward")
 
+        # Harbor 0.25 writes eval-level reward_stats instead of trial_results.
+        evals = stats.get("evals") or {}
+        if not trials and isinstance(evals, dict):
+            for eval_data in evals.values():
+                if not isinstance(eval_data, dict):
+                    continue
+                if eval_data.get("n_errors"):
+                    failures.append("Harbor eval recorded execution errors")
+                if eval_data.get("exception_stats"):
+                    failures.append("Harbor eval recorded execution exceptions")
+                reward_stats = eval_data.get("reward_stats") or {}
+                reward_map = reward_stats.get("reward") or {}
+                if not isinstance(reward_map, dict):
+                    continue
+                for raw_reward, trial_ids in reward_map.items():
+                    try:
+                        reward_value = float(raw_reward)
+                    except (TypeError, ValueError):
+                        failures.append(f"Harbor reward key is not numeric: {raw_reward!r}")
+                        continue
+                    count = len(trial_ids) if isinstance(trial_ids, list) else 1
+                    rewards.extend([reward_value] * count)
+
+        if not rewards and isinstance(data.get("reward"), (int, float)):
+            rewards.append(float(data["reward"]))
         reward = rewards[0] if len(rewards) == 1 else None
+        if len(rewards) > 1:
+            failures.append(f"Harbor recorded {len(rewards)} rewards for {total} trials")
+        if reward is not None and reward < 1.0:
+            failures.append(f"Harbor reward was {reward:.3f}, not 1.0")
+
         success = (
             total == 1
             and completed == 1
             and errored == 0
-            and len(trials) == 1
             and len(rewards) == 1
             and rewards[0] >= 1.0
             and not failures
