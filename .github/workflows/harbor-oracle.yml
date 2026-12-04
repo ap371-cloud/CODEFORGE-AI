@@ -2,6 +2,14 @@ name: Harbor Oracle trial
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/complete-test-validation-pipeline
+    paths:
+      - .github/workflows/harbor-oracle.yml
+      - scripts/harbor_ci_trial.py
+      - tests/fixtures/harbor/**
+      - src/codeforge/harbor.py
 
 permissions:
   contents: read
