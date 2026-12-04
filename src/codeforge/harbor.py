@@ -19,6 +19,7 @@ from .state import StateStore
 
 TASK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40,64}$")
+PYTEST_PIN = "pytest==9.0.2"
 
 
 class HarborError(Exception):
@@ -459,7 +460,7 @@ class HarborService:
             '[metadata]\n'
             f'difficulty = {json.dumps(difficulty)}\n'
             f'category = {json.dumps(category)}\n\n'
-            '[verifier]\ntimeout_sec = 1800.0\n\n'
+            '[verifier]\ntimeout_sec = 1800.0\nenvironment_mode = "separate"\n\n'
             '[agent]\ntimeout_sec = 1800.0\n\n'
             '[environment]\nos = "linux"\nbuild_timeout_sec = 900.0\n'
             'cpus = 2\nmemory_mb = 4096\nstorage_mb = 10240\n'
@@ -483,7 +484,7 @@ class HarborService:
             "RUN git clone --quiet " + shlex.quote(repository_url) + " /workspace/repo "
             "&& git -C /workspace/repo checkout --quiet --detach "
             + shlex.quote(baseline_commit) + "\n"
-            "RUN python -m pip install --no-cache-dir pytest\n"
+            "RUN python -m pip install --no-cache-dir " + PYTEST_PIN + "\n"
             "WORKDIR /workspace/repo\n"
         )
 

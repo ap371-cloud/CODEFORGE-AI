@@ -1,10 +1,10 @@
 # Development Status
 
-Last updated: Phase 7 complete; Phase 8–10 implemented, runtime-dependent — 2026-12-04
+Last updated: Phase 8–10 complete within Windows-only constraints — 2026-12-04
 
 ## Current milestone
 
-All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. Local test execution, validation, Harbor packaging, and reporting are implemented behind explicit gates. Actual Harbor execution is still blocked because Docker and WSL are absent; no Harbor run or reward is claimed.
+All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. All 25 Harbor v0.25.0 packages were generated and linted successfully: 25 passed, 0 findings. Actual Harbor trial execution is still blocked because this Windows-only environment has no usable Docker daemon, so no trial run or reward is claimed and no task is marked fully validated.
 
 ## Modules
 
@@ -21,9 +21,9 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 | Task generator | Complete | Deterministic requirements and acceptance criteria from evidence diffs |
 | Reference solution + tests | Implemented | Extracted patches, bounded local runner behind explicit opt-in; Harbor reference trial runs in Docker when enabled |
 | Validation engine | Implemented | Evidence-backed eight-gate snapshot; extracted-but-unrun test records remain not_run |
-| Harbor v0.25.0 integration | Implemented, runtime-dependent | Package generation, version-gated lint, opt-in Docker reference run; this environment still needs Harbor/Docker to produce a real trial result |
+| Harbor v0.25.0 integration | Implemented, lint-verified | 25/25 packages generated; 25/25 passed Harbor lint with 0 findings. Docker-backed trial execution is not run in this Windows-only environment |
 | Reporting | Implemented | Per-task JSON report persistence and exact JSON export from the frontend |
-| E2E / docs | Pending | Final gate |
+| E2E / docs | Complete | Full test suite, live frontend verification, and pipeline docs reconciled |
 
 ## Completed in Phase 1/2
 
@@ -96,9 +96,11 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 - Local reference-test execution is implemented in `execution.py` and `execution_service.py`; it is disabled by default, uses a disposable worktree, isolates environment variables, and enforces time/log/test budgets.
 - `validation.py` produces the eight-gate evidence snapshot. Missing evidence stays `not_run`; only a complete pass can mark a task `validated`.
 - `harbor.py` generates Harbor v0.25.0 task trees, runs version-gated lint when the CLI is available, and requires explicit opt-in plus Docker for execution. A zero CLI exit code alone is not treated as a successful trial.
+- Generated verifier configs use `environment_mode = "separate"`, and Dockerfiles install exact `pytest==9.0.2`.
+- Real package run: 25/25 packages generated under `generated_tasks/<task_id>/harbor_task`; Harbor CLI `0.25.0` lint passed all 25 with 0 findings.
 - `reporting.py` persists per-task JSON reports and supports exact JSON download.
 - Frontend controls are wired for task-specific tests, validation, packages, lint, run, and report export.
-- No Harbor package has been executed in this environment; reward remains `null`.
+- No Harbor package has been executed in this environment; `execution_status` remains `not_run` and reward remains `null`.
 
 ## Real repository facts
 
@@ -112,7 +114,8 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 
 ## Known environment constraints
 
-- Docker CLI absent; WSL not installed. Harbor trial execution cannot be verified here yet.
+- Windows-only setup; no usable Docker daemon. Harbor trial execution is therefore unverified here, even though package generation and static lint are verified.
+- Harbor CLI `0.25.0` is installed separately and works for package lint without Docker.
 - Python 3.14.6 installed; Harbor v0.25.0 requires Python >=3.12.
 - `pallets/click` requires Python >=3.11, so it can run under the installed interpreter.
 
@@ -123,6 +126,7 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 - `python -m codeforge.main discover click --limit 25` → 529 commits scanned, 25 accepted, 1 duplicate; skip breakdown recorded in `docs/DISCOVERY.md`.
 - `python -m codeforge.main generate click` → 25 tasks, all `generated`; 15 use the hunk-owner fallback where the diff changes no definition.
 - `python -m codeforge.main reference --limit 25` → 25/25 references extracted, five checks passed per task, 269 test rows recorded as `not_run`.
+- Harbor package batch → 25/25 generated; `harbor lint` passed 25/25 with 0 findings; all `execution_status` remain `not_run`.
 - Live API on `http://127.0.0.1:8002/`: `POST /api/repositories` with the click URL returned `analyzed`; unsupported URL returned `400 unsupported_repository`; `POST /api/discovery` returned the same 25 candidates; `POST /api/tasks/generate` returned a task for the selected candidate.
 - Live UI on the same server: repository table shows the real SHA, comma-separated source/test directories, `0 detected` dependencies; form submission returned `Repository registered`; Discover rendered live candidates; selecting a candidate and generating moved the task count 3 → 4 with status `Generated 1 task(s)`; 0 console errors.
 - Reference UI: task picker loaded generated tasks, extract/re-extract produced a patch preview and test plan, switching tasks reloaded the correct reference, and generation's Open action routed to the solution view; 0 console errors.
@@ -130,4 +134,4 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 
 ## Next milestone
 
-End-to-end verification with a real local test run for a trusted task, then Harbor CLI installation and Docker-backed execution. Until Docker and WSL exist, Harbor lint and trial execution remain unverified and rewards stay unset.
+Optional only: run the generated Harbor trials in a Docker-capable environment and record real rewards. No further Windows-only build work is required; trial execution and rewards remain unverified until then.

@@ -79,6 +79,8 @@ def test_harbor_package_generation_creates_valid_task_tree(tmp_path: Path) -> No
     package = HarborService(settings, store).generate("task_demo")
     root = Path(package["package_path"])
     assert (root / "task.toml").is_file()
+    task_toml = (root / "task.toml").read_text(encoding="utf-8")
+    assert 'environment_mode = "separate"' in task_toml
     assert (root / "instruction.md").is_file()
     assert (root / "environment" / "Dockerfile").is_file()
     assert (root / "solution" / "solution.patch").read_text(encoding="utf-8") == solution_patch.read_text(encoding="utf-8")
@@ -92,6 +94,7 @@ def test_harbor_package_generation_creates_valid_task_tree(tmp_path: Path) -> No
     assert "https://github.com/pallets/click" in dockerfile
     assert baseline in dockerfile
     assert "ARG CODEFORGE_REPOSITORY_URL" not in dockerfile
+    assert "pytest==9.0.2" in dockerfile
     if os.name != "nt":
         assert (root / "tests" / "test.sh").stat().st_mode & 0o111
     assert package["lint_status"] == "not_run"

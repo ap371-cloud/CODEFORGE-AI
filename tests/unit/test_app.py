@@ -24,9 +24,11 @@ def test_index_serves_frontend(client: TestClient) -> None:
 
 def test_meta_has_no_fabricated_capabilities(client: TestClient) -> None:
     body = client.get("/api/meta").json()
+    runtime = body["runtime"]
+    capabilities = body["capabilities"]
     assert body["demo_mode"] is False
     assert body["harbor_version"] == "0.25.0"
-    assert body["capabilities"] == {
+    assert capabilities == {
         "pipeline": False,
         "repository_analysis": True,
         "discovery": True,
@@ -36,9 +38,11 @@ def test_meta_has_no_fabricated_capabilities(client: TestClient) -> None:
         "local_test_execution_enabled": False,
         "eight_gate_validation": True,
         "harbor_package_generation": True,
-        "harbor_lint": False,
-        "harbor_execution": False,
+        "harbor_lint": runtime["lint_ready"],
+        "harbor_execution": runtime["execution_ready"],
     }
+    assert capabilities["harbor_lint"] == (runtime["cli_installed"] and runtime["version_matches"])
+    assert capabilities["harbor_execution"] == runtime["execution_ready"]
 
 
 def test_health_reports_real_state(client: TestClient) -> None:

@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 reports/runs/
+reports/harbor/
 repositories/click/
 state/
 generated_tasks/
