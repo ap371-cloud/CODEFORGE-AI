@@ -8,7 +8,7 @@ CodeForge AI takes a pinned open-source repository and turns verifiable commits 
 
 ## Verified run
 
-The checked-in pipeline state is a real run against [`pallets/click`](https://github.com/pallets/click) at commit `08b803cf32ceb2ae6a772c62d5da42757a897d44`.
+The current workspace pipeline state is a real run against [`pallets/click`](https://github.com/pallets/click) at commit `08b803cf32ceb2ae6a772c62d5da42757a897d44`.
 
 | Stage | Verified result |
 | --- | --- |
