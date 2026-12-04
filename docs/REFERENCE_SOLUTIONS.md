@@ -90,5 +90,5 @@ The stored 269-row plan predates the extraction hardening. New extraction is cov
 - Extraction checks patch applicability and tree identity, not test outcomes.
 - Running tests is a separate, opt-in stage because repository tests execute arbitrary Python. It is not a security sandbox.
 - A passing reference test run is one validation gate. It does not mark the task validated while other gates are missing.
-- Harbor packages contain the oracle patches, but package generation is not a Harbor execution result. Reward stays `null` until Docker actually runs the package.
+- Harbor packages contain the oracle patches, but package generation is not a Harbor execution result. Reward stays `null` unless Docker actually runs the package. The frozen `task_f67c2bb6c2` package later ran in CI Docker and earned reward `1.0`; the other 24 rewards remain `null`.
 - Patch files must be written with LF line endings and read without trimming; otherwise git apply rejects context lines.

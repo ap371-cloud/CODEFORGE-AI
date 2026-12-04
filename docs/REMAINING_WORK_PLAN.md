@@ -3,8 +3,8 @@
 Date: 2026-12-05
 Branch: `feat/complete-test-validation-pipeline`
 Previous audited HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d`
-Latest remotely checked HEAD: `0299f8428e2ad53492caa4bb1895967e4fa1e3da`
-Current hardening pass: working tree with changed-test extraction, strict baseline discrimination, quality scoring, target-scoped Harbor verifier scripts, package-hash binding, and an offline fixture E2E test. Its commit and CI result are recorded after push; nothing here is inferred from the previous HEAD.
+Current code HEAD: `464f17d` (`Parse Harbor 0.25 eval reward stats`), with Tests and Harbor Oracle CI green
+Current pass: docs/frontend reconciliation; its commit is recorded after push, not inferred from the previous HEAD.
 
 ## Status key
 
@@ -26,11 +26,12 @@ Current hardening pass: working tree with changed-test extraction, strict baseli
 | Eight-gate validation | DONE / VERIFIED (sample) | Gate 7 requires a reference pass and every applicable feature/negative row to fail on baseline. Partial or all-pass baselines fail. Verified on 3 tasks. |
 | Execution status model | DONE | `passed`, `failed`, `timeout`, `not_run`, `skipped`, `infrastructure_error`. Timeouts and environment failures are not reported as assertion failures. Task `execution_status` follows Gate 7 after validation. |
 | Harbor package generation and lint | VERIFIED | Original 25/25 packages generated and linted with 0 findings. `task_f67c2bb6c2` was regenerated with target-scoped verifier scripts and `package_hash`, then linted again with 0 findings (`harbor 0.25.0`). |
+| Harbor Docker/Oracle trial | VERIFIED (one task, CI Docker) | Frozen `task_f67c2bb6c2` package ran in GitHub Actions Docker: 1/1 trial completed, reward `1.0`, package hash matched, Trial summary/logs persisted. Local Docker is still unavailable. |
 | JSON/CSV reporting | VERIFIED | JSON report plus flattened CSV with execution summary, gate evidence, baseline/reference statuses, failure reasons, and durations. |
 | Saved log access | DONE | `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference\|baseline`, path-scoped to `generated_tasks/`. |
 | Frontend | DONE | Real dashboard state, quality badges, distinct status badges, baseline comparison, report body preview, JSON/CSV downloads, demo records isolated behind `?demo=1`. |
-| Tests and static checks | VERIFIED | `python -m pytest -q` -> 81 passed, 1 third-party warning; offline fixture E2E passed; `compileall` and `node --check` pass. |
-| CI | PARTIAL | `.github/workflows/tests.yml` includes the fixture E2E step and failure artifact upload. Push `47406246312` and PR `47406252938` passed for `c7b9f2c`; the current hardening commit is pending CI. |
+| Tests and static checks | VERIFIED | `python -m pytest -q` -> 85 passed, 1 third-party warning; offline fixture E2E passed; `compileall` and `node --check` pass. |
+| CI | VERIFIED for `464f17d` | Tests run `47418068903` passed; Harbor Oracle run `47418068805` passed in 1m42s with reward `1.0`. Docs/frontend reconciliation commit is pending CI. |
 
 ## Known bugs and quality findings
 
@@ -40,8 +41,8 @@ Current hardening pass: working tree with changed-test extraction, strict baseli
    Only 3 of 25 tasks have execution evidence. The remaining 259 reference rows are `not_run`.
 3. **Older Harbor packages lack the new integrity fields.**
    Only regenerated `task_f67c2bb6c2` has `verification_targets` and `package_hash`. The other 24 records must be regenerated before relying on target-scoped verification or hash binding.
-4. **No usable Docker daemon.**
-   Harbor trial execution and reward verification remain blocked. No task is fully validated.
+4. **No usable local Docker daemon.**
+   Local Harbor execution remains blocked without a reboot. The real trial ran on CI Docker, so `task_f67c2bb6c2` is fully validated; the other 24 tasks have no trial evidence.
 5. **Legacy mojibake.**
    Some old README/DEVELOPMENT_STATUS arrows and em dashes render incorrectly. Left alone to avoid noisy rewrites.
 
@@ -52,27 +53,28 @@ Current hardening pass: working tree with changed-test extraction, strict baseli
 | P0 | Confirm compatibility with the exact participant-provided starter repository and task interface | NOT VERIFIED | The repository evidence currently documents a `pallets/click` run. Compare against the challenge dashboard's supplied repository/interface; do not claim compliance until checked. Requires the official starter link/spec if it is not already available locally. |
 | P0 | Run the full 269-row reference/baseline matrix in a trusted environment | BLOCKED | Needs an isolated host or container; the local subprocess runner is not a security sandbox. Record per-row evidence; do not prefill results. |
 | P0 | Validate the full matrix with strict baseline discrimination | BLOCKED | Depends on the full run. Stored tasks that fail the stricter gate should be re-extracted deliberately, not patched to pass. |
-| P1 | Harbor Docker/Oracle trial for a Gate-7-passed task | BLOCKED | `docker_installed=false`, `docker_ready=false`. Keep trial status `not_run` and reward `null`. |
-| P1 | Verify one real Harbor reward in Docker | BLOCKED | Same Docker dependency. |
+| P1 | Harbor Docker/Oracle trial for a Gate-7-passed task | DONE / VERIFIED (CI) | `task_f67c2bb6c2`: 1/1 trial, reward `1.0`, package hash matched, artifacts persisted. Local Docker remains blocked. |
+| P1 | Verify one real Harbor reward in Docker | DONE / VERIFIED (CI) | Reward `1.0` on GitHub Actions run `47418068805`. Do not present it as local Docker readiness. |
 | P1 | Regenerate the other 24 Harbor packages | DONE for one, remaining 24 | Needed for `verification_targets` and `package_hash` coverage. Regeneration replaces stale lint evidence; re-lint each package. |
-| P1 | Push the current hardening commit and record current CI | PARTIAL | Previous checked HEAD was green; current tests pass locally. Do not claim CI for the new HEAD until the workflow finishes. |
+| P1 | Push the current hardening commit and record current CI | DONE for `464f17d`; docs pending | Tests `47418068903` and Harbor Oracle `47418068805` passed. Push docs/frontend reconciliation and verify its HEAD. |
+| P1 | Enable local Docker/Harbor execution | BLOCKED | Requires reboot/WSL virtualization activation and an admin shell; the user declined reboot. Use CI Docker for trial evidence until then. |
 | P2 | Improve feature-test extraction for commits whose tests also pass before the fix | DONE / PARTIAL | Hardened extractor excludes context-only/docstring-only changes and selects changed-symbol tests; verified on `task_34e513b402`, but stored tasks were not overwritten. |
 | P2 | Containerize the local execution path for safe full-matrix runs | MISSING | Would remove the trusted-host requirement; not needed for the current Windows demo. |
 | P2 | Re-extract selected tasks with outdated test plans | PARTIAL | Current extraction verified on one real task. Preserve old evidence unless replacement is intentional and documented. |
 | P3 | PDF export | MISSING | JSON and CSV are complete. PDF needs a dependency decision. |
 | P3 | Clean legacy mojibake in README/DEVELOPMENT_STATUS | MISSING | Cosmetic; do with an encoding-aware rewrite, not blind replacement. |
-| P4 | CI for latest checked HEAD | DONE | Push run `47406246312` and PR run `47406252938` passed for `c7b9f2c1a9c85b3e58486c675a45891b796b75ee`. |
-| P4 | CI for the current hardening commit | PARTIAL | Pending push; do not claim CI until the workflow finishes. |
+| P4 | CI for code HEAD `464f17d` | DONE | Tests `47418068903` and Harbor Oracle `47418068805` passed. |
+| P4 | CI for docs/frontend reconciliation commit | PARTIAL | Pending push; do not claim CI until the workflows finish. |
 | P4 | PR #1 description refresh | DONE after update | Keep evidence and limitations accurate; do not merge. |
 
 ## Security and operational notes
 
 - Local execution remains **disabled by default**. Enabling it runs arbitrary repository code in a subprocess and is **not a sandbox**.
 - Catalogued repositories only, HTTPS, pinned commits; generated paths and task IDs are validated.
-- Harbor execution is opt-in and requires a passed lint, a matching package hash, and a reachable Docker daemon.
+- Local Harbor execution is opt-in and requires a passed lint, a matching package hash, and a reachable Docker daemon. CI runs a frozen fixture package in Docker, not arbitrary host code.
 - `state/`, `generated_tasks/`, and `reports/` are gitignored; real execution artifacts must not be committed.
 - State writes are atomic; local executions are serialized by a non-blocking lock, and a concurrent request returns `409 test_execution_unavailable`.
 
 ## Definition of done for the remaining benchmark goal
 
-A task is fully validated only when all eight gates pass: a valid task specification, reference artifacts, applicable solution and test patches, reconstructed evidence, a non-empty behavioural test plan, a reference run with every applicable feature/negative row failing on the unfixed baseline, and a Harbor trial with a numeric reward at or above threshold. Until then it stays `not_run` or `failed`, and the report must say so.
+A task is fully validated only when all eight gates pass: a valid task specification, reference artifacts, applicable solution and test patches, reconstructed evidence, a non-empty behavioural test plan, a reference run with every applicable feature/negative row failing on the unfixed baseline, and a Harbor trial with a numeric reward at or above threshold. `task_f67c2bb6c2` now meets that definition with CI Docker evidence. The other 24 tasks still need regenerated packages and real trials; until then they stay `not_run` or `failed`, and the report must say so.

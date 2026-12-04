@@ -50,7 +50,7 @@ These contracts describe the live API. The frontend uses the same response shape
 }
 ```
 
-Capabilities report what is implemented in this build. `repository_analysis`, `discovery`, `task_generation`, `reference_solutions`, `test_execution`, `eight_gate_validation`, and `harbor_package_generation` are true because those code paths are real. `local_test_execution_enabled`, `harbor_lint`, and `harbor_execution` report runtime readiness, not implementation intent. On this machine `harbor_lint` is true because Harbor CLI `0.25.0` is installed; `harbor_execution` stays false until the operator opts in and a Docker daemon is reachable. `pipeline` stays false until every stage is verified end to end, including a real Harbor trial.
+Capabilities report what is implemented in this build. `repository_analysis`, `discovery`, `task_generation`, `reference_solutions`, `test_execution`, `eight_gate_validation`, and `harbor_package_generation` are true because those code paths are real. `local_test_execution_enabled`, `harbor_lint`, and `harbor_execution` report runtime readiness, not implementation intent. On this machine `harbor_lint` is true because Harbor CLI `0.25.0` is installed; `harbor_execution` stays false until the operator opts in and a local Docker daemon is reachable. `pipeline` stays false in the local runtime for the same reason. A real Oracle trial has been recorded for `task_f67c2bb6c2` from CI Docker, but that does not make local Docker ready.
 
 ### Repository
 
@@ -350,7 +350,7 @@ Gate 7 (`reference_tests`) requires both a complete, passing reference run and b
 {
   "task_id": string,
   "name": "codeforge/<task_id>",
-  "schema_version": "0.25.0",
+  "schema_version": "1.4",
   "package_path": string,
   "package_hash": string,
   "combined_patch_sha256": string,
@@ -359,12 +359,21 @@ Gate 7 (`reference_tests`) requires both a complete, passing reference run and b
   "lint_status": "not_run|passed|failed",
   "lint_findings": [],
   "execution_status": "not_run|passed|failed",
-  "reward": null,
+  "reward": number|null,
+  "execution_summary": object|null,
+  "execution_detail": string|null,
+  "execution_environment": string|null,
+  "run_id": string|null,
+  "execution_url": string|null,
+  "trial_started_at": string|null,
+  "trial_finished_at": string|null,
+  "executed_at": string|null,
+  "command": string|null,
   "logs": []
 }
 ```
 
-`POST /api/harbor/packages/{task_id}/lint` runs `harbor lint --json` only when the installed CLI matches the configured version; it stores findings and a lint log. Lint and trial calls verify `package_hash` before running, so a package modified after generation is rejected with `409 harbor_package_error`. `verification_targets` lists the exact pytest targets the verifier will run; an empty list fails closed with reward `0`. `POST /api/harbor/packages/{task_id}/run` is opt-in and requires both a passed lint and a reachable Docker daemon; it runs the Oracle agent and stores the real reward, summary, command, timestamps, and logs. Reward stays `null` until a trial result exists.
+`POST /api/harbor/packages/{task_id}/lint` runs `harbor lint --json` only when the installed CLI matches the configured version; it stores findings and a lint log. Lint and trial calls verify `package_hash` before running, so a package modified after generation is rejected with `409 harbor_package_error`. `verification_targets` lists the exact pytest targets the verifier will run; an empty list fails closed with reward `0`. `POST /api/harbor/packages/{task_id}/run` is opt-in and requires both a passed lint and a reachable local Docker daemon; it runs the Oracle agent and stores the real reward, summary, command, timestamps, and logs. The CI Docker trial for `task_f67c2bb6c2` is recorded in the same fields with `execution_environment` and `run_id`. Reward stays `null` until a real trial result exists.
 
 | Case | Status | `error.code` |
 | --- | --- | --- |

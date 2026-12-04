@@ -1,10 +1,12 @@
 # Development Status
 
-Last updated: extraction, strict baseline, quality, and Harbor integrity pass - 2026-12-05
+Last updated: Harbor CI Docker Oracle trial, strict baseline, and docs reconciliation - 2026-12-05
 
 ## Current milestone
 
-All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. All 25 original Harbor v0.25.0 packages were generated and linted successfully: 25 passed, 0 findings; one task was regenerated with target-scoped verifier scripts and passed lint again. Baseline-vs-reference execution now runs feature and negative tests on both trees: 3 tasks executed, 10 reference rows passed, and 7 baseline rows captured. Strict Gate 7 rejects `task_c4dd0cd968` and `task_34e513b402` because changed rows also pass on the baseline. Quality backfill assessed all 25 tasks: 9 strong, 12 weak, 4 rejected. Actual Harbor trial execution is still blocked because this Windows-only environment has no usable Docker daemon, so no trial run or reward is claimed and no task is marked fully validated.
+All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. All 25 original Harbor v0.25.0 packages were generated and linted successfully: 25 passed, 0 findings; one task was regenerated with target-scoped verifier scripts and passed lint again. Baseline-vs-reference execution now runs feature and negative tests on both trees: 3 tasks executed, 10 reference rows passed, and 7 baseline rows captured. Strict Gate 7 rejects `task_c4dd0cd968` and `task_34e513b402` because changed rows also pass on the baseline. Quality backfill assessed all 25 tasks: 9 strong, 12 weak, 4 rejected.
+
+The real Harbor Oracle trial now has execution evidence. The frozen `task_f67c2bb6c2` package ran on GitHub Actions Docker (`harbor 0.25.0`, Docker server `29.4.2`) and completed 1/1 trial with reward `1.0`; all eight gates pass and the task is `validated`. Local Windows Docker remains unavailable without a reboot, so this is CI evidence, not a local-runtime claim. One of 25 tasks is fully validated; the other 24 packages still need regeneration.
 
 ## Modules
 
@@ -22,7 +24,7 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 | Task quality | Complete | `quality.py` scores real diff symbols, test targets, evidence, diversity, duplicates; non-destructive CLI backfill |
 | Reference solution + tests | Implemented, baseline-compared | Extracted patches, context/docstring exclusion, class-qualified targets, bounded local runner, baseline feature/negative run |
 | Validation engine | Implemented | Evidence-backed eight-gate snapshot; every applicable feature/negative row must fail on baseline; regression-only plans rejected |
-| Harbor v0.25.0 integration | Implemented, lint-verified | Original 25/25 lint passed; regenerated target-scoped package passed with package hash. Docker-backed trial execution is not run |
+| Harbor v0.25.0 integration | Implemented, CI-trial verified | Original 25/25 lint passed; regenerated target-scoped package passed with package hash. A real Oracle trial on GitHub Actions Docker returned reward `1.0`; local Docker remains unavailable |
 | Reporting | Implemented | Per-task JSON report persistence; exact JSON and flattened CSV export |
 | E2E / docs | Complete | Offline fixture E2E in CI, full test suite, live frontend verification, pipeline docs reconciled |
 
@@ -109,7 +111,7 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 - `docs/HARBOR.md` documents the package layout, separate-verifier decision, pinned pytest, lint evidence, and Docker execution gates.
 - `reporting.py` persists per-task JSON reports and supports exact JSON download.
 - Frontend controls are wired for task-specific tests, validation, packages, lint, run, and report export.
-- No Harbor package has been executed in this environment; `execution_status` remains `not_run` and reward remains `null`.
+- The frozen `task_f67c2bb6c2` package executed in GitHub Actions Docker: `execution_status=passed`, reward `1.0`, and the trial summary/logs are persisted in the report. Local Harbor execution remains `not_run`; the other 24 packages have no trial evidence.
 
 ## Real repository facts
 
@@ -123,25 +125,26 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 
 ## Known environment constraints
 
-- Windows-only setup; no usable Docker daemon. Harbor trial execution is therefore unverified here, even though package generation and static lint are verified.
+- Windows-only setup; no usable local Docker daemon. The real Harbor trial therefore ran on GitHub Actions Docker; local Harbor execution remains unverified here, even though package generation, static lint, and the CI trial are verified.
 - Harbor CLI `0.25.0` is installed separately and works for package lint without Docker.
 - Python 3.14.6 installed; Harbor v0.25.0 requires Python >=3.12.
 - `pallets/click` requires Python >=3.11, so it can run under the installed interpreter.
 
 ## Latest successful verification
 
-- `python -m pytest -q` -> 81 passed, 1 third-party deprecation warning.
+- `python -m pytest -q` -> 85 passed, 1 third-party deprecation warning.
 - `python -m pytest tests/integration/test_fixture_pipeline.py -q` -> 1 passed; offline build/extract/execute/validate/report, 7 gates passed and Harbor gate `not_run`.
-- `python -m compileall -q src tests` and `node --check frontend/assets/app.js` -> passed.
+- `python -m compileall -q src tests scripts` and `node --check frontend/assets/app.js` -> passed.
 - `python -m codeforge.main quality` -> 25 assessed: 9 strong, 12 weak, 4 rejected.
-- `python -m codeforge.main validate` -> `task_f67c2bb6c2` Gate 7 passed; `task_c4dd0cd968` and `task_34e513b402` Gate 7 failed; all three overall `not_run`/`failed` because the Harbor trial is absent.
+- `python -m codeforge.main validate` -> `task_f67c2bb6c2` all eight gates passed after the CI trial; `task_c4dd0cd968` and `task_34e513b402` Gate 7 failed and stay failed.
 - `python -m codeforge.main harbor-package task_f67c2bb6c2` + `harbor-lint` -> target-scoped package, `package_hash` recorded, lint passed with 0 findings.
-- Live API smoke on port 8767 -> `/api/health` `ok`, 25 tasks, 3 reports, 25 Harbor packages, JSON and CSV downloads 200, root 200; `task_f67c2bb6c2` Gate 7 `passed` and overall report `not_run`.
+- GitHub Actions Tests run `47418068903` -> success; Harbor Oracle run `47418068805` -> success in 1m42s, package hash matched, trial summary `status=passed`, `reward=1.0`, `completed=1`, `errored=0`.
+- Live API smoke on port 8767 -> `/api/health` `ok`, 25 tasks, 3 reports, 25 Harbor packages, JSON and CSV downloads 200, root 200; `task_f67c2bb6c2` Gate 7 `passed` and overall report `passed`.
 - `python -m codeforge.main sync click` → pinned SHA above, real directory and module counts.
 - `python -m codeforge.main discover click --limit 25` → 529 commits scanned, 25 accepted, 1 duplicate; skip breakdown recorded in `docs/DISCOVERY.md`.
 - `python -m codeforge.main generate click` → 25 tasks, all `generated`; 15 use the hunk-owner fallback where the diff changes no definition.
 - `python -m codeforge.main reference --limit 25` → 25/25 references extracted, five checks passed per task, 269 test rows recorded as `not_run`.
-- Harbor package batch → 25/25 generated; `harbor lint` passed 25/25 with 0 findings; all `execution_status` remain `not_run`.
+- Harbor package batch → 25/25 generated; `harbor lint` passed 25/25 with 0 findings. `task_f67c2bb6c2` later completed a CI Docker Oracle trial with reward `1.0`; the other 24 `execution_status` values remain `not_run`.
 - Live API smoke on `http://127.0.0.1:8765/`: `/api/health`, `/api/meta`, `/api/tasks`, `/api/harbor/packages`, and `/` returned 200; 1 repository, 25 tasks, 25 packages; live `POST /api/harbor/packages/task_34e513b402/lint` returned `passed` with no findings.
 - Live API on `http://127.0.0.1:8002/`: `POST /api/repositories` with the click URL returned `analyzed`; unsupported URL returned `400 unsupported_repository`; `POST /api/discovery` returned the same 25 candidates; `POST /api/tasks/generate` returned a task for the selected candidate.
 - Live UI on the same server: repository table shows the real SHA, comma-separated source/test directories, `0 detected` dependencies; form submission returned `Repository registered`; Discover rendered live candidates; selecting a candidate and generating moved the task count 3 → 4 with status `Generated 1 task(s)`; 0 console errors.
@@ -150,4 +153,4 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 
 ## Next milestone
 
-Optional only: run the generated Harbor trials in a Docker-capable environment and record real rewards. No further Windows-only build work is required; trial execution and rewards remain unverified until then.
+Regenerate the other 24 Harbor packages with `verification_targets` and `package_hash`, lint them, and run their Oracle trials in a Docker-capable environment. The CI Docker path is now proven for `task_f67c2bb6c2`; local Windows Docker is still unavailable without a reboot. Full 269-row matrix execution and official interface compatibility remain unverified.

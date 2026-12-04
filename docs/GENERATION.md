@@ -78,7 +78,7 @@ python -m codeforge.main generate click --limit 5
 - Tasks with at least one named test in acceptance criteria: 23.
 - Tasks whose source hunk has no changed definition and falls back to "Update the behaviour of ...": 15 (still grounded in the real hunk context).
 - No task instruction contains the evidence commit SHA.
-- Execution evidence is recorded separately from generation: 3 tasks have been exercised (10/10 reference rows passed; 7 baseline rows captured), and 25/25 Harbor packages were generated and linted with 0 findings. Harbor Docker/Oracle trials remain unrun, so no task is claimed fully validated.
+- Execution evidence is recorded separately from generation: 3 tasks have been exercised (10/10 reference rows passed; 7 baseline rows captured), and 25/25 Harbor packages were generated and linted with 0 findings. The frozen `task_f67c2bb6c2` package completed a CI Docker Oracle trial with reward `1.0`, so that task is fully validated; the other 24 have no trial evidence.
 
 ## Limits
 

@@ -3,8 +3,8 @@
 Date: 2026-12-05
 Branch: `feat/complete-test-validation-pipeline`
 Previous audited HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d`
-Latest remotely checked HEAD: `0299f8428e2ad53492caa4bb1895967e4fa1e3da`
-Current hardening pass: working tree with changed-test extraction, strict baseline discrimination, quality scoring, target-scoped Harbor verifier scripts, package-hash binding, and a deterministic local fixture E2E test. Commit/CI evidence for this pass is recorded after push; it is not inferred from the previous green run.
+Current code HEAD: `464f17d` (`Parse Harbor 0.25 eval reward stats`), with Tests and Harbor Oracle CI green
+Current pass: docs/frontend reconciliation after `464f17d`; its commit/CI evidence is recorded after push and is not inferred from the previous green run.
 
 ## Scope
 
@@ -18,21 +18,22 @@ Audit performed against the existing codebase and live local artifacts. No featu
 
 ## Evidence used
 
-- `python -m pytest -q` -> `81 passed, 1 third-party deprecation warning` in the current working tree
+- `python -m pytest -q` -> `85 passed, 1 third-party deprecation warning` in the current working tree
 - Deterministic local fixture E2E test (`tests/integration/test_fixture_pipeline.py`) -> 7 real gates passed, Harbor gate `not_run`, report written without network
-- `python -m compileall -q src tests` -> passed
+- `python -m compileall -q src tests scripts` -> passed
 - `node --check frontend/assets/app.js` -> passed
 - Live API smoke (port 8767): `/api/health` -> `ok`, `/api/meta` -> demo off, local execution disabled, Harbor execution disabled, `/api/tasks` -> 25, `/api/reports` -> 3, `/api/harbor/packages` -> 25, JSON/CSV report downloads -> 200, `/` -> 200
 - State/artifacts after revalidation: 1 repository, 25 candidates, 25 tasks, 25 references, 269 reference rows (259 `not_run`, 10 `passed`), 7 baseline rows (5 `passed`, 2 `failed`), 25 Harbor packages, 3 stored reports
 - Quality backfill: 25 assessed, 9 `strong`, 12 `weak`, 4 `rejected`
-- Harbor runtime: CLI `0.25.0`, lint ready; Docker not installed/reachable; execution not ready
-- CI: push run `47406246312` and PR run `47406252938` passed for `c7b9f2c1a9c85b3e58486c675a45891b796b75ee`; the current hardening commit is pending push/CI
+- Harbor runtime: CLI `0.25.0`, lint ready; local Docker not installed/reachable; execution not ready locally
+- CI Docker trial: GitHub Actions run `47418068805` -> Harbor `0.25.0`, Docker server `29.4.2`, `task_f67c2bb6c2` 1/1 Oracle trial, reward `1.0`, package hash matched
+- CI: Tests run `47418068903` and Harbor Oracle run `47418068805` passed for `464f17d`; docs/frontend reconciliation commit pending
 
 ## Real execution evidence
 
 | Task | Reference rows | Baseline rows | Gate 7 | Overall validation | Note |
 | --- | --- | --- | --- | --- | --- |
-| `task_f67c2bb6c2` | 1/1 passed | 1 failed | `passed` | `not_run` | Baseline discriminates; Harbor trial missing |
+| `task_f67c2bb6c2` | 2/2 passed | 1 failed | `passed` | `passed` | All eight gates passed; CI Docker Oracle trial reward `1.0` |
 | `task_c4dd0cd968` | 4/4 passed | 3 rows: 1 failed, 2 passed | `failed` | `failed` | Two changed rows already pass on baseline; strict Gate 7 rejects |
 | `task_34e513b402` | 4/4 passed | 3/3 passed | `failed` | `failed` | Stored feature rows do not distinguish the unfixed baseline; preserved as prior evidence |
 
@@ -56,7 +57,7 @@ The second and third rows are the important trust signal: the validator rejects 
 | Quality assessment | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | `quality.py`, `quality` CLI; 25 tasks scored | 9 strong, 12 weak, 4 rejected with explicit reasons |
 | Harbor package generation | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | `harbor.py`; 25 packages present; target-scoped scripts and directory hash | New layout verified on `task_f67c2bb6c2`; 24 older packages need regeneration |
 | Harbor lint | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | Original 25/25 passed; regenerated target-scoped package also passed | CLI `0.25.0` verified |
-| Harbor Docker trial execution | IMPLEMENTED, BLOCKED (verification) | Code path guarded by opt-in, lint, package hash, and Docker checks | No usable Docker daemon; no trial, reward, or validated task claimed |
+| Harbor Docker trial execution | IMPLEMENTED, INTEGRATION_VERIFIED (CI Docker) | CI workflow runs frozen `task_f67c2bb6c2` with Harbor `0.25.0` and Docker; reward `1.0`, logs persisted | Local Docker remains unavailable; only one task has trial evidence |
 | Reporting/export | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | JSON report + flattened CSV; stored report body preview and downloads | 3 reports generated; PDF is NOT_IMPLEMENTED |
 | Saved log access | IMPLEMENTED, TESTED | `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference\|baseline` | Path-scoped to `generated_tasks/`; missing/outside paths return 404 |
 | Frontend 8-page workflow UI | IMPLEMENTED, INTEGRATION_VERIFIED | Static routes in `frontend/`; live `GET /` 200 | Design preserved; demo records isolated behind `?demo=1` |
@@ -65,7 +66,7 @@ The second and third rows are the important trust signal: the validator rejects 
 | CLI | IMPLEMENTED, TESTED | serve/init-state/sync/discover/generate/reference/validate/quality/report/harbor-package/harbor-lint | Quality backfill is non-destructive |
 | Security controls | IMPLEMENTED, PARTIAL verification | HTTPS/catalog repo gate, path validation, argv lists, env filtering, execution opt-in, path-scoped logs | Subprocess runner is **not a sandbox** by design |
 | Concurrency safety | IMPLEMENTED, TESTED | Non-blocking execution lock; concurrent request -> `409 test_execution_unavailable` | Prevents overlapping worktree runs |
-| CI/CD | IMPLEMENTED; current pass pending | `.github/workflows/tests.yml` adds fixture E2E and failure artifact upload | Previous checked HEAD `c7b9f2c` passed push `47406246312` and PR `47406252938`; do not attribute those runs to the current pass |
+| CI/CD | IMPLEMENTED, VERIFIED for `464f17d` | `.github/workflows/tests.yml` adds fixture E2E and failure artifact upload; `.github/workflows/harbor-oracle.yml` runs Docker/Harbor lint and a real Oracle trial | Tests `47418068903` and Harbor Oracle `47418068805` passed; docs reconciliation commit pending |
 | Documentation | IMPLEMENTED | README, DEVELOPMENT_STATUS, API contracts, Harbor/reference/discovery/generation/analysis docs, audit/report/plan | Final report distinguishes local/CI/Docker/Harbor verification |
 | Database/migrations | N/A by design | Atomic JSON store | No database introduced |
 
@@ -78,6 +79,7 @@ The second and third rows are the important trust signal: the validator rejects 
 | Mixed negative tests could hide missed behavior | RISK | `pytest.raises` plus other assertions is classified as feature and marked `mixed_assertions` |
 | Task quality was inferred from titles/descriptions | MISSING | `quality.py` uses real changed symbols and linked test targets, with duplicate and rejection reasons |
 | Harbor verifier could pass by running the whole suite | RISK | `test.sh` runs only extracted targets; empty target lists fail closed; package hash binds files after generation |
+| Harbor `0.25` result reward was hidden in eval-level `reward_stats` | PARTIAL | Parser now reads `stats.evals.*.reward_stats.reward`, rejects non-1.0 or multiple rewards, and is covered by parser tests |
 | Baseline failures could be confused with reference failures | RISK | Baseline rows are stored separately and the validator reports them separately |
 | Timeouts/infrastructure failures collapsed into generic incomplete results | RISK | Added `timeout` and `infrastructure_error`; both count as failed evidence, budget exhaustion stays `not_run` |
 | No way to inspect saved test logs from the API/frontend | MISSING | Added phase-scoped log endpoint and frontend links |
@@ -94,7 +96,7 @@ The second and third rows are the important trust signal: the validator rejects 
 1. **Stored benchmark evidence predates the extractor hardening.** `task_34e513b402` and `task_c4dd0cd968` still contain earlier test rows; Gate 7 correctly rejects both. Re-extraction with current code was verified separately on `task_34e513b402` without overwriting the stored run.
 2. **Small execution sample.** Only 3 of 25 tasks were executed. The other 259 reference rows remain `not_run`; reports say so.
 3. **No security sandbox.** Local execution runs arbitrary repository code in a subprocess. It stays disabled by default and is intended for trusted repositories only.
-4. **Harbor trial unverified.** Package generation and lint are real; Docker/Oracle trial and reward are not. `reward` stays `null`.
+4. **Local Harbor trial unverified.** Package generation and lint are real; the Docker/Oracle trial ran on CI for one task and returned reward `1.0`. Local Docker execution remains unavailable, so `harbor_execution` and `pipeline` stay false locally; the other 24 rewards remain `null`.
 5. **Older Harbor packages lack integrity fields.** Only the regenerated `task_f67c2bb6c2` package has target-scoped verification and `package_hash`; the other 24 must be regenerated before relying on those checks.
 6. **PDF export absent.** JSON and CSV are implemented; PDF is not.
 7. **Legacy mojibake.** Some old README/DEVELOPMENT_STATUS arrows and em dashes render incorrectly. Not rewritten in this pass to avoid noisy edits.
@@ -111,11 +113,11 @@ The second and third rows are the important trust signal: the validator rejects 
 
 | Layer | Status |
 | --- | --- |
-| Unit/integration tests | Verified locally: 81 passed, 1 third-party warning |
+| Unit/integration tests | Verified locally: 85 passed, 1 third-party warning |
 | Fixture E2E | Verified locally: 7 gates passed, Harbor gate not_run, report written offline |
 | Static checks | Verified locally: `compileall`, `node --check` |
 | Live API/frontend smoke | Verified locally on port 8767 after the final UI edit |
-| CI | Previous checked HEAD `c7b9f2c1a9c85b3e58486c675a45891b796b75ee` passed push `47406246312` and PR `47406252938`; current pass pending push |
-| Docker | Not available (`docker_installed=false`, `docker_ready=false`) |
+| CI | Tests `47418068903` and Harbor Oracle `47418068805` passed for `464f17d`; docs reconciliation commit pending |
+| Docker | Local unavailable (`docker_installed=false`, `docker_ready=false`); CI Docker server `29.4.2` used for the trial |
 | Harbor package/lint | Original 25/25 lint passed; regenerated target-scoped `task_f67c2bb6c2` passed again |
-| Harbor trial/reward | Not verified; no claim made |
+| Harbor trial/reward | Verified on CI for `task_f67c2bb6c2`: reward `1.0`, 1/1 trial, logs persisted |

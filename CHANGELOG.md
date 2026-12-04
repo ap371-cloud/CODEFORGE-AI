@@ -9,6 +9,9 @@
 - Distinct `timeout`, `infrastructure_error`, and `skipped` execution statuses across execution, validation, reporting, and frontend badges.
 - Baseline comparison table and saved-log links in the frontend test view.
 - JSON `execution_summary` and expanded CSV export with baseline/reference rows, failure reasons, durations, gate evidence, and Harbor details.
+- Frozen `task_f67c2bb6c2` Harbor fixture, CI Docker Oracle trial workflow, and trial-summary artifact writer.
+- Real Harbor `0.25` eval-level `reward_stats` parsing and parser tests.
+- Frontend Harbor execution history now renders real reward, environment, run ID, timestamps, evidence URL, detail, and logs.
 
 ### Changed
 - Gate 7 (`reference_tests`) now requires a passing reference run plus baseline evidence showing that at least one feature test fails before the fix.
@@ -16,6 +19,8 @@
 - Budget-exhausted tests are recorded as `not_run`; timeouts and environment failures are no longer collapsed into assertion failures.
 - Local executions are serialized with a non-blocking lock; concurrent requests return `409 test_execution_unavailable`.
 - Completion audit, final report, and remaining-work plan moved under `docs/`.
+- `task_f67c2bb6c2` is now fully validated: CI Docker Oracle trial reward `1.0`, all eight gates passed, report status `passed`.
+- Test count updated to 85.
 
 ### Fixed
 - Pytest no longer collects `TestExecutionService` as a test class.

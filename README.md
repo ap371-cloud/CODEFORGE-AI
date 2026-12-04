@@ -19,10 +19,11 @@ The current workspace pipeline state is a real run against [`pallets/click`](htt
 | Test plan | 269 rows: 202 feature, 42 regression, 25 negative (stored before extraction hardening) |
 | Local test execution | 10/269 reference rows passed on 3 tasks; 7 baseline rows captured (2 failed, 5 passed) |
 | Harbor packages | 25/25 original generated, 25/25 original lint passed; one target-scoped package regenerated and linted again, 0 findings |
-| Automated tests | 81 passed, including an offline fixture E2E |
-| Harbor trial execution | Not run - no usable Docker daemon in this Windows-only setup; reward stays `null` |
+| Automated tests | 85 passed, including an offline fixture E2E |
+| Harbor trial execution | Verified on GitHub Actions Docker: `task_f67c2bb6c2` completed 1/1 Oracle trial with reward `1.0` |
+| Fully validated tasks | 1/25 (`task_f67c2bb6c2`, all eight gates passed) |
 
-The distinction matters: package generation and static lint are verified, but no Docker trial, reward, or fully validated task is claimed.
+The distinction matters: the local Windows Docker daemon still cannot start without a reboot, so the real trial ran on the Docker-capable CI runner. Its reward, verifier logs, command, timestamps, and GitHub Actions run URL are persisted in state and the task report. Local Harbor execution remains `not_run` until Docker is usable here.
 
 ## Pipeline
 
@@ -115,7 +116,7 @@ generated_tasks/<task_id>/harbor_task/
 └── tests/test.sh
 ```
 
-Generated verifiers use a separate environment sandbox, run only extracted test targets, and the image pins `pytest==9.0.2` so lint and trial runs are reproducible. Package records bind a directory hash and verification targets; old packages must be regenerated before relying on those fields. See [`docs/HARBOR.md`](docs/HARBOR.md) for the package contract and evidence.
+Generated verifiers use a separate environment sandbox, run only extracted test targets, and the image pins `pytest==9.0.2` so lint and trial runs are reproducible. Package records bind a directory hash and verification targets; old packages must be regenerated before relying on those fields. The frozen `task_f67c2bb6c2` package is also stored under `tests/fixtures/harbor/` so `.github/workflows/harbor-oracle.yml` can rerun the real Docker/Oracle trial. See [`docs/HARBOR.md`](docs/HARBOR.md) for the package contract and evidence.
 
 ## Safety and limits
 
@@ -123,7 +124,7 @@ Generated verifiers use a separate environment sandbox, run only extracted test 
 - Enable local execution only for trusted repositories: set `execution.allow_local_execution: true` or `CODEFORGE_ALLOW_LOCAL_EXECUTION=true`.
 - Baseline capture is enabled by default (`execution.capture_baseline` / `CODEFORGE_CAPTURE_BASELINE`). Feature and negative tests run once on the unfixed baseline and once after the reference patch.
 - Saved test logs are available through the task log endpoint, scoped to the generated-tasks directory.
-- Harbor execution requires explicit opt-in, Harbor CLI `0.25.0`, and a reachable Docker daemon.
+- Local Harbor execution requires explicit opt-in, Harbor CLI `0.25.0`, and a reachable Docker daemon. The CI workflow uses an `ubuntu-latest` Docker runner instead.
 - Only catalogued repositories are accepted, over HTTPS, at pinned commits.
 - Generated commands and artifacts are path-validated; unsafe task IDs are rejected.
 - Unrun tests, unrun Harbor trials, and absent rewards are never presented as successes.
@@ -162,4 +163,4 @@ reports/            execution and lint logs (gitignored)
 python -m pytest -q
 ```
 
-CI also compiles Python sources, checks frontend JavaScript syntax with `node --check`, starts the app, and probes `/api/health`, `/api/meta`, and `/`.
+CI also compiles Python sources, checks frontend JavaScript syntax with `node --check`, starts the app, and probes `/api/health`, `/api/meta`, and `/`. The separate Harbor Oracle workflow installs Harbor `0.25.0`, verifies Docker, lints the frozen package, runs the real Oracle trial, and uploads the reward/log artifacts.

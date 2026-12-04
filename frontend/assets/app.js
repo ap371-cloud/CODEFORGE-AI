@@ -685,7 +685,15 @@ function renderHarbor() {
       </section>
       <div class="two-col">
         <section class="panel"><div class="panel-head"><div><h3>Verification command</h3><p>Copy exactly as generated</p></div><button class="btn btn-ghost" data-action="copy" data-command="${esc(command)}">${icon("copy")}Copy</button></div><div class="panel-body"><pre class="code-block">${esc(command)}</pre><div class="message" id="copy-message" role="status"></div></div></section>
-        <section class="panel"><div class="panel-head"><div><h3>Execution history</h3><p>Harbor trials only</p></div></div>${emptyState("No Harbor trial recorded", "The runner becomes available when Docker and Harbor v0.25.0 are installed.")}</section>
+        <section class="panel"><div class="panel-head"><div><h3>Execution history</h3><p>Harbor trials only</p></div></div>${pkg && pkg.execution_status && pkg.execution_status !== "not_run" ? `<div class="panel-body"><dl class="kv">
+          <div class="kv"><dt>Status</dt><dd>${badge(pkg.execution_status)}</dd></div>
+          <div class="kv"><dt>Reward</dt><dd class="mono">${pkg.reward == null ? "null" : esc(pkg.reward)}</dd></div>
+          <div class="kv"><dt>Environment</dt><dd>${esc(pkg.execution_environment || "not recorded")}</dd></div>
+          <div class="kv"><dt>Run</dt><dd class="mono">${esc(pkg.run_id || "not recorded")}</dd></div>
+          <div class="kv"><dt>Started</dt><dd class="mono">${esc(pkg.trial_started_at || pkg.executed_at || "not recorded")}</dd></div>
+          <div class="kv"><dt>Finished</dt><dd class="mono">${esc(pkg.trial_finished_at || pkg.executed_at || "not recorded")}</dd></div>
+          <div class="kv"><dt>Evidence</dt><dd class="mono">${esc(pkg.execution_url || "not recorded")}</dd></div>
+        </dl><pre class="code-block">${esc(pkg.execution_detail || "No execution detail recorded.")}</pre><ul class="list">${(pkg.logs || []).map((log) => `<li class="mono">${esc(log)}</li>`).join("") || "<li>No logs recorded.</li>"}</ul></div>` : emptyState("No Harbor trial recorded", "The runner becomes available when Docker and Harbor v0.25.0 are installed.")}</section>
       </div>
     </div>`;
 }
