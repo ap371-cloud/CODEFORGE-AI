@@ -1,7 +1,7 @@
 # Remaining Work Plan
 
 Date: 2026-12-05
-Branch: `feat/complete-test-validation-pipeline` (audited implementation HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d`; this document update is subsequent)
+Branch: `feat/complete-test-validation-pipeline` (latest checked implementation HEAD `c7b9f2c1a9c85b3e58486c675a45891b796b75ee`)
 
 ## Status key
 
@@ -26,7 +26,7 @@ Branch: `feat/complete-test-validation-pipeline` (audited implementation HEAD `a
 | Saved log access | DONE | `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference\|baseline`, path-scoped to `generated_tasks/`. |
 | Frontend | DONE | Eight routes; distinct status badges; baseline comparison table; log links; demo records isolated behind `?demo=1`. |
 | Tests and static checks | VERIFIED | `python -m pytest -q` -> 73 passed, 1 third-party warning; `compileall` and `node --check` pass. |
-| CI | VERIFIED for current audited HEAD | PR run `47406093998` completed successfully after dependency install, compile, frontend syntax, API smoke, and unit-test steps. Earlier runs `47405638219` and `47405648219` also passed for `820034a`. |
+| CI | VERIFIED for current audited HEAD | Latest checked HEAD `c7b9f2c1a9c85b3e58486c675a45891b796b75ee`: push run `47406246312` and PR run `47406252938` both completed successfully. |
 
 ## Known bugs and quality findings
 
@@ -41,7 +41,7 @@ Branch: `feat/complete-test-validation-pipeline` (audited implementation HEAD `a
 
 | Priority | Item | Status | Dependency / note |
 | --- | --- | --- | --- |
-| P0 | Run the full 269-row reference/baseline matrix in a trusted environment | PARTIAL / BLOCKED | Needs an isolated host or container; the local subprocess runner is not a security sandbox. Record per-row evidence; do not prefill results. |
+| P0 | Confirm compatibility with the exact participant-provided starter repository and task interface | NOT VERIFIED | The repository evidence currently documents a `pallets/click` run. Compare against the challenge dashboard's supplied repository/interface; do not claim compliance until checked. Requires the official starter link/spec if it is not already available locally. |\n| P0 | Run the full 269-row reference/baseline matrix in a trusted environment | PARTIAL / BLOCKED | Needs an isolated host or container; the local subprocess runner is not a security sandbox. Record per-row evidence; do not prefill results. |
 | P0 | Validate full matrix with baseline discrimination | BLOCKED | Depends on the full run and on fixing feature-test extraction where baseline passes. |
 | P1 | Improve feature-test extraction for commits whose tests also pass before the fix | MISSING | Investigate `task_34e513b402`; prefer tests that reference the removed/changed symbol directly. Track as benchmark quality. |
 | P1 | Harbor Docker/Oracle trial execution | BLOCKED | `docker_installed=false`, `docker_ready=false`. No trial, reward, or fully validated task is claimed. |
@@ -50,7 +50,7 @@ Branch: `feat/complete-test-validation-pipeline` (audited implementation HEAD `a
 | P2 | Frontend polish for baseline/failure detail | PARTIAL | Baseline table and badges exist; richer per-gate diagnostics could be added. |
 | P3 | PDF export | MISSING | JSON and CSV are complete. PDF needs a dependency decision. |
 | P3 | Clean legacy mojibake in README/DEVELOPMENT_STATUS | MISSING | Cosmetic; do with an encoding-aware rewrite, not blind replacement. |
-| P4 | CI for current audited HEAD | DONE | PR run `47406093998` completed successfully for audited HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d`. |
+| P4 | CI for latest checked HEAD | DONE | Push run `47406246312` and PR run `47406252938` both completed successfully for `c7b9f2c1a9c85b3e58486c675a45891b796b75ee`. |
 | P4 | PR #1 description refresh | DONE after update | Keep evidence and limitations accurate; do not merge. |
 
 ## Security and operational notes
