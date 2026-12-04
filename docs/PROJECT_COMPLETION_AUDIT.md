@@ -1,7 +1,7 @@
 # Project Completion Audit
 
 Date: 2026-12-05
-Branch audited: `feat/complete-test-validation-pipeline` (code commit `820034a`; documentation commits follow it)
+Branch audited: `feat/complete-test-validation-pipeline` at implementation HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d` (documentation reconciliation follows)
 
 ## Scope
 
@@ -21,7 +21,7 @@ Audit performed against the existing codebase and live local artifacts. No featu
 - Live API smoke (`python -m codeforge.main serve --host 127.0.0.1 --port 8766`): `/api/health` -> `ok`, `/api/meta` -> demo off, local execution disabled, Harbor execution disabled, `/api/tasks` -> 25, `/api/harbor/packages` -> 25, `/` -> 200
 - State/artifacts: 1 repository, 25 candidates, 25 tasks, 25 references, 269 reference rows (259 `not_run`, 10 `passed`), 7 baseline rows (5 `passed`, 2 `failed`), 25 Harbor packages (`lint_status=passed`, `execution_status=not_run`, `reward=null`)
 - Harbor runtime: CLI `0.25.0`, lint ready; Docker not installed/reachable; execution not ready
-- CI: successful Tests runs `47405638219` (push) and `47405648219` (PR) for `820034ad05848261bd8138b0c61058649b0cd3a7`
+- CI: PR Tests run `47406093998` completed successfully for audited HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d`; earlier push/PR runs `47405638219` and `47405648219` also passed for `820034a`
 
 ## Real execution evidence
 
@@ -59,7 +59,7 @@ The third row is the important trust signal: the validator rejects a task whose 
 | CLI | IMPLEMENTED | serve/init-state/sync/discover/generate/reference/validate/report/harbor-package/harbor-lint | No unsafe auto-execution command added |
 | Security controls | IMPLEMENTED, PARTIAL verification | HTTPS/catalog repo gate, path validation, argv lists, env filtering, execution opt-in, path-scoped logs | Subprocess runner is **not a sandbox** by design |
 | Concurrency safety | IMPLEMENTED, TESTED | Non-blocking execution lock; concurrent request -> `409 test_execution_unavailable` | Prevents overlapping worktree runs |
-| CI/CD | IMPLEMENTED, INTEGRATION_VERIFIED for `820034a` | `.github/workflows/tests.yml`; push run `47405638219` and PR run `47405648219` succeeded | Current commit is pushed and green |
+| CI/CD | IMPLEMENTED, INTEGRATION_VERIFIED for audited HEAD | `.github/workflows/tests.yml`; PR run `47406093998` completed successfully after all test steps | Audited implementation HEAD is pushed and green |
 | Documentation | IMPLEMENTED | README, DEVELOPMENT_STATUS, API contracts, Harbor/reference/discovery/generation/analysis docs, audit/report/plan | Final report distinguishes local/CI/Docker/Harbor verification |
 | Database/migrations | N/A by design | Atomic JSON store | No database introduced |
 
@@ -101,7 +101,7 @@ The third row is the important trust signal: the validator rejects a task whose 
 | Unit/integration tests | Verified locally: 73 passed |
 | Static checks | Verified locally: `compileall`, `node --check` |
 | Live API/frontend smoke | Verified locally on port 8766 |
-| CI | Verified for `820034a` (push and PR runs both succeeded) |
+| CI | Verified for audited HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d` (PR run `47406093998` succeeded) |
 | Docker | Not available (`docker_installed=false`, `docker_ready=false`) |
 | Harbor package/lint | Verified: 25/25 packages, 25/25 lint passed |
 | Harbor trial/reward | Not verified; no claim made |
