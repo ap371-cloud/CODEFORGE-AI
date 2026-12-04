@@ -3,7 +3,8 @@
 Date: 2026-12-05
 Project: CodeForge AI (`ap371-cloud/CODEFORGE-AI`)
 Branch: `feat/complete-test-validation-pipeline`
-Audited implementation HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d` (previous green run)
+Previous audited implementation HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d` (previous green run)
+Latest remotely checked HEAD: `0299f8428e2ad53492caa4bb1895967e4fa1e3da` (documentation reconciliation)
 Current hardening pass: working tree dated 2026-12-05; commit/CI evidence is recorded after push and is not inferred from the previous HEAD.
 
 ## Executive result
@@ -62,7 +63,7 @@ This is the core trust result: the system does not convert a partial or all-pass
 | Offline fixture E2E | **Verified**: 7 gates passed, Harbor gate `not_run`, report written, no network |
 | Local API/frontend | **Verified**: health, meta, tasks, reports, Harbor packages, JSON/CSV downloads, and root returned 200 on port 8767 |
 | Local execution | **Verified (sample)**: 3 tasks, 10 reference rows, 7 baseline rows |
-| CI | **Previous HEAD only**: run `47406093998` passed for `a596b966...`; current pass pending push |
+| CI | **Previous checked HEAD only**: push `47406246312` and PR `47406252938` passed for `c7b9f2c1a9c85b3e58486c675a45891b796b75ee`; the current hardening commit is pending push/CI |
 | Harbor package/lint | **Verified**: 25/25 original generated/linted; regenerated target-scoped package passed |
 | Docker | **Not available**: `docker_installed=false`, `docker_ready=false` |
 | Harbor trial/reward | **Not verified**: no Docker trial or numeric reward claimed |
@@ -105,14 +106,15 @@ This is the core trust result: the system does not convert a partial or all-pass
 
 ## Known limitations
 
-1. **Harbor Docker trial/reward: blocked.** No usable Docker daemon on this Windows-only machine. Packages and lint are real; the trial is not.
-2. **Full 269-row matrix: not run.** Only 10 reference rows have evidence. The rest remain `not_run` and are reported as such.
-3. **Stored benchmark evidence predates extractor hardening.** `task_34e513b402` and `task_c4dd0cd968` are correctly rejected under strict Gate 7; current extraction was verified separately without overwriting old rows.
-4. **Older Harbor packages lack integrity fields.** Only the regenerated `task_f67c2bb6c2` package has target-scoped verification and `package_hash`; regenerate the other 24 before relying on those checks.
-5. **No sandbox for local execution.** Full-matrix execution should happen on a trusted host or in a container.
-6. **PDF export: not implemented.** JSON and CSV are implemented.
-7. **Legacy mojibake.** Some old README/DEVELOPMENT_STATUS arrows/em dashes render incorrectly.
+1. **Challenge interface compatibility: not yet evidenced.** The recorded integration run uses `pallets/click`; compare the exact challenge-provided starter repository and task interface before claiming full compliance.
+2. **Harbor Docker trial/reward: blocked.** No usable Docker daemon on this Windows-only machine. Packages and lint are real; the trial is not.
+3. **Full 269-row matrix: not run.** Only 10 reference rows have evidence. The rest remain `not_run` and are reported as such.
+4. **Stored benchmark evidence predates extractor hardening.** `task_34e513b402` and `task_c4dd0cd968` are correctly rejected under strict Gate 7; current extraction was verified separately without overwriting old rows.
+5. **Older Harbor packages lack integrity fields.** Only the regenerated `task_f67c2bb6c2` package has target-scoped verification and `package_hash`; regenerate the other 24 before relying on those checks.
+6. **No sandbox for local execution.** Full-matrix execution should happen on a trusted host or in a container.
+7. **PDF export: not implemented.** JSON and CSV are implemented.
+8. **Legacy mojibake.** Some old README/DEVELOPMENT_STATUS arrows/em dashes render incorrectly.
 
 ## Final standard
 
-Within the Windows-only constraints, the project meets the practical completion standard: real repository analysis, discovery, generation, reference extraction, real local test execution with baseline comparison, evidence-backed validation that rejects non-discriminating tests, real Harbor packaging/lint, and accurate JSON/CSV reporting. The only unverified end-to-end step is Docker Harbor trial execution, which is blocked by environment availability and is reported as such.
+Within the Windows-only constraints, the project meets the practical completion standard: real repository analysis, discovery, generation, reference extraction, real local test execution with baseline comparison, evidence-backed validation that rejects non-discriminating tests, real Harbor packaging/lint, and accurate JSON/CSV reporting. Two important items remain unverified: compatibility with the exact challenge-supplied repository/interface, and Docker-based Harbor trial execution. The 269-row matrix is also incomplete; do not present the project as fully validated.

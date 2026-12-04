@@ -71,6 +71,15 @@ python -m codeforge.main generate click --candidate cand_34e513b402
 python -m codeforge.main generate click --limit 5
 ```
 
+## Real run on 2026-12-03
+
+- Candidates available: 25.
+- Tasks generated: 25, all status `generated`.
+- Tasks with at least one named test in acceptance criteria: 23.
+- Tasks whose source hunk has no changed definition and falls back to "Update the behaviour of ...": 15 (still grounded in the real hunk context).
+- No task instruction contains the evidence commit SHA.
+- Execution evidence is recorded separately from generation: 3 tasks have been exercised (10/10 reference rows passed; 7 baseline rows captured), and 25/25 Harbor packages were generated and linted with 0 findings. Harbor Docker/Oracle trials remain unrun, so no task is claimed fully validated.
+
 ## Limits
 
 - Requirements cannot invent behaviour that the diff does not show. When a change is only inside a function body, the requirement names the owning class or function instead of guessing the new semantics.

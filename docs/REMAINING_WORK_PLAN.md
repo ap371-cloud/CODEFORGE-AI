@@ -3,6 +3,7 @@
 Date: 2026-12-05
 Branch: `feat/complete-test-validation-pipeline`
 Previous audited HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d`
+Latest remotely checked HEAD: `0299f8428e2ad53492caa4bb1895967e4fa1e3da`
 Current hardening pass: working tree with changed-test extraction, strict baseline discrimination, quality scoring, target-scoped Harbor verifier scripts, package-hash binding, and an offline fixture E2E test. Its commit and CI result are recorded after push; nothing here is inferred from the previous HEAD.
 
 ## Status key
@@ -26,10 +27,10 @@ Current hardening pass: working tree with changed-test extraction, strict baseli
 | Execution status model | DONE | `passed`, `failed`, `timeout`, `not_run`, `skipped`, `infrastructure_error`. Timeouts and environment failures are not reported as assertion failures. Task `execution_status` follows Gate 7 after validation. |
 | Harbor package generation and lint | VERIFIED | Original 25/25 packages generated and linted with 0 findings. `task_f67c2bb6c2` was regenerated with target-scoped verifier scripts and `package_hash`, then linted again with 0 findings (`harbor 0.25.0`). |
 | JSON/CSV reporting | VERIFIED | JSON report plus flattened CSV with execution summary, gate evidence, baseline/reference statuses, failure reasons, and durations. |
-| Saved log access | DONE | `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference|baseline`, path-scoped to `generated_tasks/`. |
+| Saved log access | DONE | `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference\|baseline`, path-scoped to `generated_tasks/`. |
 | Frontend | DONE | Real dashboard state, quality badges, distinct status badges, baseline comparison, report body preview, JSON/CSV downloads, demo records isolated behind `?demo=1`. |
 | Tests and static checks | VERIFIED | `python -m pytest -q` -> 81 passed, 1 third-party warning; offline fixture E2E passed; `compileall` and `node --check` pass. |
-| CI | PARTIAL | `.github/workflows/tests.yml` now includes the fixture E2E step and failure artifact upload. Previous HEAD `a596b966...` passed run `47406093998`; current pass CI is pending push. |
+| CI | PARTIAL | `.github/workflows/tests.yml` includes the fixture E2E step and failure artifact upload. Push `47406246312` and PR `47406252938` passed for `c7b9f2c`; the current hardening commit is pending CI. |
 
 ## Known bugs and quality findings
 
@@ -48,15 +49,21 @@ Current hardening pass: working tree with changed-test extraction, strict baseli
 
 | Priority | Item | Status | Dependency / note |
 | --- | --- | --- | --- |
+| P0 | Confirm compatibility with the exact participant-provided starter repository and task interface | NOT VERIFIED | The repository evidence currently documents a `pallets/click` run. Compare against the challenge dashboard's supplied repository/interface; do not claim compliance until checked. Requires the official starter link/spec if it is not already available locally. |
 | P0 | Run the full 269-row reference/baseline matrix in a trusted environment | BLOCKED | Needs an isolated host or container; the local subprocess runner is not a security sandbox. Record per-row evidence; do not prefill results. |
 | P0 | Validate the full matrix with strict baseline discrimination | BLOCKED | Depends on the full run. Stored tasks that fail the stricter gate should be re-extracted deliberately, not patched to pass. |
 | P1 | Harbor Docker/Oracle trial for a Gate-7-passed task | BLOCKED | `docker_installed=false`, `docker_ready=false`. Keep trial status `not_run` and reward `null`. |
+| P1 | Verify one real Harbor reward in Docker | BLOCKED | Same Docker dependency. |
 | P1 | Regenerate the other 24 Harbor packages | DONE for one, remaining 24 | Needed for `verification_targets` and `package_hash` coverage. Regeneration replaces stale lint evidence; re-lint each package. |
-| P1 | Push the current hardening commit and record current CI | PARTIAL | Previous HEAD was green; current tests pass locally. Do not claim CI for the new HEAD until the workflow finishes. |
+| P1 | Push the current hardening commit and record current CI | PARTIAL | Previous checked HEAD was green; current tests pass locally. Do not claim CI for the new HEAD until the workflow finishes. |
+| P2 | Improve feature-test extraction for commits whose tests also pass before the fix | DONE / PARTIAL | Hardened extractor excludes context-only/docstring-only changes and selects changed-symbol tests; verified on `task_34e513b402`, but stored tasks were not overwritten. |
 | P2 | Containerize the local execution path for safe full-matrix runs | MISSING | Would remove the trusted-host requirement; not needed for the current Windows demo. |
 | P2 | Re-extract selected tasks with outdated test plans | PARTIAL | Current extraction verified on one real task. Preserve old evidence unless replacement is intentional and documented. |
 | P3 | PDF export | MISSING | JSON and CSV are complete. PDF needs a dependency decision. |
 | P3 | Clean legacy mojibake in README/DEVELOPMENT_STATUS | MISSING | Cosmetic; do with an encoding-aware rewrite, not blind replacement. |
+| P4 | CI for latest checked HEAD | DONE | Push run `47406246312` and PR run `47406252938` passed for `c7b9f2c1a9c85b3e58486c675a45891b796b75ee`. |
+| P4 | CI for the current hardening commit | PARTIAL | Pending push; do not claim CI until the workflow finishes. |
+| P4 | PR #1 description refresh | DONE after update | Keep evidence and limitations accurate; do not merge. |
 
 ## Security and operational notes
 

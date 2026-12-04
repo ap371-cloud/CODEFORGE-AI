@@ -3,6 +3,7 @@
 Date: 2026-12-05
 Branch: `feat/complete-test-validation-pipeline`
 Previous audited HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d`
+Latest remotely checked HEAD: `0299f8428e2ad53492caa4bb1895967e4fa1e3da`
 Current hardening pass: working tree with changed-test extraction, strict baseline discrimination, quality scoring, target-scoped Harbor verifier scripts, package-hash binding, and a deterministic local fixture E2E test. Commit/CI evidence for this pass is recorded after push; it is not inferred from the previous green run.
 
 ## Scope
@@ -25,7 +26,7 @@ Audit performed against the existing codebase and live local artifacts. No featu
 - State/artifacts after revalidation: 1 repository, 25 candidates, 25 tasks, 25 references, 269 reference rows (259 `not_run`, 10 `passed`), 7 baseline rows (5 `passed`, 2 `failed`), 25 Harbor packages, 3 stored reports
 - Quality backfill: 25 assessed, 9 `strong`, 12 `weak`, 4 `rejected`
 - Harbor runtime: CLI `0.25.0`, lint ready; Docker not installed/reachable; execution not ready
-- Previous CI: PR Tests run `47406093998` passed for `a596b96676c15bd7e6fb67e3d0810bc99740575d`; current pass CI is pending until push
+- CI: push run `47406246312` and PR run `47406252938` passed for `c7b9f2c1a9c85b3e58486c675a45891b796b75ee`; the current hardening commit is pending push/CI
 
 ## Real execution evidence
 
@@ -64,7 +65,7 @@ The second and third rows are the important trust signal: the validator rejects 
 | CLI | IMPLEMENTED, TESTED | serve/init-state/sync/discover/generate/reference/validate/quality/report/harbor-package/harbor-lint | Quality backfill is non-destructive |
 | Security controls | IMPLEMENTED, PARTIAL verification | HTTPS/catalog repo gate, path validation, argv lists, env filtering, execution opt-in, path-scoped logs | Subprocess runner is **not a sandbox** by design |
 | Concurrency safety | IMPLEMENTED, TESTED | Non-blocking execution lock; concurrent request -> `409 test_execution_unavailable` | Prevents overlapping worktree runs |
-| CI/CD | IMPLEMENTED; current pass pending | `.github/workflows/tests.yml` adds fixture E2E and failure artifact upload | Previous HEAD `a596b966` run `47406093998` was green; do not attribute it to this pass |
+| CI/CD | IMPLEMENTED; current pass pending | `.github/workflows/tests.yml` adds fixture E2E and failure artifact upload | Previous checked HEAD `c7b9f2c` passed push `47406246312` and PR `47406252938`; do not attribute those runs to the current pass |
 | Documentation | IMPLEMENTED | README, DEVELOPMENT_STATUS, API contracts, Harbor/reference/discovery/generation/analysis docs, audit/report/plan | Final report distinguishes local/CI/Docker/Harbor verification |
 | Database/migrations | N/A by design | Atomic JSON store | No database introduced |
 
@@ -87,6 +88,8 @@ The second and third rows are the important trust signal: the validator rejects 
 | Audit/report/plan files were at repository root | PARTIAL | Moved to required `docs/` paths |
 
 ## Known limitations and technical debt
+
+- **Challenge-interface compatibility is not yet evidenced.** The recorded integration run uses `pallets/click`. The exact starter repository and task interface supplied in the participant challenge environment must be checked before claiming full track compliance.
 
 1. **Stored benchmark evidence predates the extractor hardening.** `task_34e513b402` and `task_c4dd0cd968` still contain earlier test rows; Gate 7 correctly rejects both. Re-extraction with current code was verified separately on `task_34e513b402` without overwriting the stored run.
 2. **Small execution sample.** Only 3 of 25 tasks were executed. The other 259 reference rows remain `not_run`; reports say so.
@@ -111,8 +114,8 @@ The second and third rows are the important trust signal: the validator rejects 
 | Unit/integration tests | Verified locally: 81 passed, 1 third-party warning |
 | Fixture E2E | Verified locally: 7 gates passed, Harbor gate not_run, report written offline |
 | Static checks | Verified locally: `compileall`, `node --check` |
-| Live API/frontend smoke | Verified earlier on port 8766; not rerun after the final UI edit in this pass |
-| CI | Previous HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d` passed run `47406093998`; current pass pending push |
+| Live API/frontend smoke | Verified locally on port 8767 after the final UI edit |
+| CI | Previous checked HEAD `c7b9f2c1a9c85b3e58486c675a45891b796b75ee` passed push `47406246312` and PR `47406252938`; current pass pending push |
 | Docker | Not available (`docker_installed=false`, `docker_ready=false`) |
 | Harbor package/lint | Original 25/25 lint passed; regenerated target-scoped `task_f67c2bb6c2` passed again |
 | Harbor trial/reward | Not verified; no claim made |
