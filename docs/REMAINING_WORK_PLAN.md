@@ -1,7 +1,7 @@
 # Remaining Work Plan
 
 Date: 2026-12-05
-Branch: `feat/complete-test-validation-pipeline` (based on `ecdfb66`; this pass is uncommitted at the time of writing)
+Branch: `feat/complete-test-validation-pipeline` (commit `820034a`, pushed to `origin`)
 
 ## Status key
 
@@ -26,7 +26,7 @@ Branch: `feat/complete-test-validation-pipeline` (based on `ecdfb66`; this pass 
 | Saved log access | DONE | `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference\|baseline`, path-scoped to `generated_tasks/`. |
 | Frontend | DONE | Eight routes; distinct status badges; baseline comparison table; log links; demo records isolated behind `?demo=1`. |
 | Tests and static checks | VERIFIED | `python -m pytest -q` -> 73 passed, 1 third-party warning; `compileall` and `node --check` pass. |
-| CI | VERIFIED for `ecdfb66` | Tests workflow success: run `47392554964`, HEAD `ecdfb66d0846941ee3128254359a5151ecebe305`. This pass is not pushed yet. |
+| CI | VERIFIED for `820034a` | Push run `47405638219` and PR run `47405648219` succeeded (HEAD `820034ad05848261bd8138b0c61058649b0cd3a7`). |
 
 ## Known bugs and quality findings
 
@@ -50,7 +50,7 @@ Branch: `feat/complete-test-validation-pipeline` (based on `ecdfb66`; this pass 
 | P2 | Frontend polish for baseline/failure detail | PARTIAL | Baseline table and badges exist; richer per-gate diagnostics could be added. |
 | P3 | PDF export | MISSING | JSON and CSV are complete. PDF needs a dependency decision. |
 | P3 | Clean legacy mojibake in README/DEVELOPMENT_STATUS | MISSING | Cosmetic; do with an encoding-aware rewrite, not blind replacement. |
-| P4 | CI for this pass | DONE after push | Latest CI success covers `ecdfb66`. Push this pass, then confirm the new run. |
+| P4 | CI for this pass | DONE | Push run `47405638219` and PR run `47405648219` succeeded for `820034a`. |
 | P4 | PR #1 description refresh | DONE after update | Keep evidence and limitations accurate; do not merge. |
 
 ## Security and operational notes
