@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 import re
@@ -101,3 +103,32 @@ class ReportService:
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", task_id):
             raise ReportTaskNotFound("Invalid task id")
         return self.settings.path("reports_dir") / "tasks" / (task_id + ".json")
+
+    def csv_for(self, task_id: str) -> str:
+        body = self.load_body(task_id)
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["section", "field", "value"])
+        task = body.get("task") or {}
+        for key in ("id", "title", "status", "repository_id", "baseline_commit", "evidence_commit", "category", "difficulty"):
+            writer.writerow(["task", key, task.get(key)])
+        validation = body.get("validation") or {}
+        writer.writerow(["validation", "status", validation.get("status")])
+        for item in validation.get("items", []):
+            writer.writerow(["gate", item.get("id"), item.get("status")])
+            writer.writerow(["gate_detail", item.get("id"), item.get("detail")])
+        tests = body.get("tests") or {}
+        for group in ("feature", "regression", "negative"):
+            for row in tests.get(group, []):
+                writer.writerow([f"test:{group}", row.get("name") or row.get("file"), row.get("status")])
+        for package in body.get("harbor_packages", []):
+            writer.writerow(["harbor", "lint_status", package.get("lint_status")])
+            writer.writerow(["harbor", "execution_status", package.get("execution_status")])
+            writer.writerow(["harbor", "reward", package.get("reward")])
+        return output.getvalue()
+
+    def load_body(self, task_id: str) -> dict:
+        path = self.path_for(task_id)
+        if not path.is_file():
+            raise ReportTaskNotFound(f"No downloadable report for {task_id}")
+        return json.loads(path.read_text(encoding="utf-8"))

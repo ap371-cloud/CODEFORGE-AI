@@ -376,9 +376,19 @@ def create_app(
         return _error("report_not_found", f"No report for {task_id}", 404)
 
     @app.get("/api/reports/{task_id}/download")
-    def download_report(task_id: str) -> Response:
+    def download_report(task_id: str, format: str = "json") -> Response:
+        fmt = (format or "json").lower()
+        if fmt not in {"json", "csv"}:
+            return _error("invalid_format", "Supported report formats: json, csv", 400)
         try:
             path = reporting.path_for(task_id)
+            if fmt == "csv":
+                body = reporting.csv_for(task_id)
+                return Response(
+                    content=body,
+                    media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="codeforge-{task_id}-report.csv"'},
+                )
         except ReportTaskNotFound as exc:
             return _error(exc.code, str(exc), 404)
         if not path.is_file():

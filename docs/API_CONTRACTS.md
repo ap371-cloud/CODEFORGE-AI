@@ -343,7 +343,7 @@ The eight gates are `task_specification`, `reference_artifacts`, `solution_patch
 
 ### Reports
 
-`GET /api/reports` returns stored report records. `POST /api/reports/{task_id}/generate` rebuilds the report body from current state. `GET /api/reports/{task_id}` returns that JSON body. `GET /api/reports/{task_id}/download` returns the exact persisted file as an attachment named `codeforge-<task_id>-report.json`.
+`GET /api/reports` returns stored report records. `POST /api/reports/{task_id}/generate` rebuilds the report body from current state. `GET /api/reports/{task_id}` returns that JSON body. `GET /api/reports/{task_id}/download?format=json|csv` returns the persisted JSON report (`json`, default) or a flattened CSV export (`csv`).
 
 Report bodies contain `report_schema_version`, `product`, `task_id`, `generated_at`, `status`, `task`, `repository`, `candidate`, `reference`, `tests`, `validation`, and `harbor_packages`. Missing tasks return `404 task_not_found`; a missing persisted file returns `404 report_not_found`.
 

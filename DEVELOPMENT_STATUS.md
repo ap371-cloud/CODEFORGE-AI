@@ -122,7 +122,7 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 
 ## Latest successful verification
 
-- `python -m pytest -q` → 63 passed, 1 third-party deprecation warning.
+- `python -m pytest -q` → 64 passed, 1 third-party deprecation warning.
 - `python -m codeforge.main sync click` → pinned SHA above, real directory and module counts.
 - `python -m codeforge.main discover click --limit 25` → 529 commits scanned, 25 accepted, 1 duplicate; skip breakdown recorded in `docs/DISCOVERY.md`.
 - `python -m codeforge.main generate click` → 25 tasks, all `generated`; 15 use the hunk-owner fallback where the diff changes no definition.

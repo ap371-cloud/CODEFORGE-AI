@@ -41,6 +41,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     reference.add_argument("task_id", nargs="*", help="task ids; omit to take the first N tasks")
     reference.add_argument("--limit", type=int, default=1, help="how many tasks to take when no ids are given")
+
+    validate = subparsers.add_parser("validate", help="run the eight-gate validation snapshot for a task")
+    validate.add_argument("task_id")
+
+    report = subparsers.add_parser("report", help="generate a JSON report for a task")
+    report.add_argument("task_id")
+
+    harbor_package = subparsers.add_parser("harbor-package", help="generate a Harbor task package")
+    harbor_package.add_argument("task_id")
+
+    harbor_lint = subparsers.add_parser("harbor-lint", help="lint a generated Harbor task package")
+    harbor_lint.add_argument("task_id")
     return parser
 
 
@@ -142,6 +154,64 @@ def main(argv: list[str] | None = None) -> int:
                 f"negative={len(tests['negative'])}  {checks}"
             )
         return 1 if failed else 0
+
+    if args.command == "validate":
+        from .validation import build_validation
+
+        state = store.load()
+        if not any(item.get("id") == args.task_id for item in state["tasks"]):
+            print(f"task_not_found: {args.task_id}")
+            return 1
+        snapshot = build_validation(state, args.task_id)
+
+        def persist(current: dict) -> None:
+            current["validation"][args.task_id] = snapshot["items"]
+            for task in current["tasks"]:
+                if task.get("id") == args.task_id:
+                    task["status"] = (
+                        "validated" if snapshot["status"] == "passed"
+                        else "failed" if snapshot["status"] == "failed"
+                        else "generated"
+                    )
+
+        store.update(persist)
+        print(f"{args.task_id}  {snapshot['status']}")
+        for item in snapshot["items"]:
+            print(f"  {item['status']:<8}  {item['id']}")
+        return 0
+
+    if args.command == "report":
+        from .reporting import ReportService, ReportTaskNotFound
+
+        try:
+            record = ReportService(settings, store).generate(args.task_id)
+        except ReportTaskNotFound as exc:
+            print(f"{exc.code}: {exc}")
+            return 1
+        print(f"{record['task_id']}  {record['status']}  {record['path']}")
+        return 0
+
+    if args.command == "harbor-package":
+        from .harbor import HarborError, HarborService
+
+        try:
+            package = HarborService(settings, store).generate(args.task_id)
+        except HarborError as exc:
+            print(f"{getattr(exc, 'code', 'error')}: {exc}")
+            return 1
+        print(f"{package['task_id']}  {package['lint_status']}  {package['package_path']}")
+        return 0
+
+    if args.command == "harbor-lint":
+        from .harbor import HarborError, HarborService
+
+        try:
+            package = HarborService(settings, store).lint(args.task_id)
+        except HarborError as exc:
+            print(f"{getattr(exc, 'code', 'error')}: {exc}")
+            return 1
+        print(f"{package['task_id']}  {package['lint_status']}  {package.get('lint_detail') or ''}")
+        return 0
 
     if args.command == "serve":
         app = create_app(settings, store)

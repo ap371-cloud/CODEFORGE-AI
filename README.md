@@ -17,7 +17,7 @@ The current workspace pipeline state is a real run against [`pallets/click`](htt
 | Reference extraction | 25/25 references, five checks passed per task |
 | Test plan | 269 rows: 202 feature, 42 regression, 25 negative, all `not_run` |
 | Harbor packages | 25/25 generated, 25/25 passed Harbor `0.25.0` lint, 0 findings |
-| Automated tests | 63 passed |
+| Automated tests | 64 passed |
 | Harbor trial execution | Not run — no usable Docker daemon in this Windows-only setup; reward stays `null` |
 
 The distinction matters: package generation and static lint are verified, but no Docker trial, reward, or fully validated task is claimed.
@@ -54,6 +54,8 @@ python -m codeforge.main sync click
 python -m codeforge.main discover click --limit 25
 python -m codeforge.main generate click --limit 25
 python -m codeforge.main reference --limit 25
+python -m codeforge.main validate task_34e513b402
+python -m codeforge.main report task_34e513b402
 python -m codeforge.main serve
 ```
 
@@ -71,9 +73,9 @@ The frontend has an explicit sample mode at <http://127.0.0.1:8000/?demo=1>. Sam
 | Tasks | `GET /api/tasks`, `POST /api/tasks/generate` |
 | References | `GET/POST /api/tasks/{task_id}/reference` |
 | Tests | `GET /api/tests/{task_id}`, `POST /api/tasks/{task_id}/execute` |
-| Validation | `GET /api/validation/{task_id}`, `POST /api/tasks/{task_id}/validate` |
+| Validation | `GET /api/validation/{task_id}`, `POST /api/validation/{task_id}/run` |
 | Harbor | `GET /api/harbor/packages`, `POST /api/harbor/packages/{task_id}`, `/lint`, `/run` |
-| Reports | `POST /api/tasks/{task_id}/report`, `GET /api/reports/{task_id}/download` |
+| Reports | `GET /api/reports`, `POST /api/reports/{task_id}/generate`, `GET /api/reports/{task_id}`, `GET /api/reports/{task_id}/download?format=json|csv` |
 
 The full request/response contract is in [`docs/API_CONTRACTS.md`](docs/API_CONTRACTS.md). Dynamic capabilities in `/api/meta` report actual runtime readiness, not implementation intent.
 
