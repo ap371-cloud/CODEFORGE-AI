@@ -1,6 +1,6 @@
 # API contracts
 
-These contracts are written before endpoint implementation. The frontend prototype uses the same response shapes through an explicit `?demo=1` adapter, so switching to the real backend does not require rewriting the interface.
+These contracts describe the live API. The frontend uses the same response shapes through an explicit `?demo=1` adapter, so sample mode does not require a second backend implementation.
 
 ## Conventions
 
@@ -24,10 +24,10 @@ These contracts are written before endpoint implementation. The frontend prototy
   "harbor_version": "0.25.0",
   "demo_mode": false,
   "runtime": {
-    "cli_installed": false,
-    "cli_version": null,
-    "version_matches": false,
-    "lint_ready": false,
+    "cli_installed": true,
+    "cli_version": "0.25.0",
+    "version_matches": true,
+    "lint_ready": true,
     "docker_installed": false,
     "docker_ready": false,
     "execution_enabled": false,
@@ -44,13 +44,13 @@ These contracts are written before endpoint implementation. The frontend prototy
     "local_test_execution_enabled": false,
     "eight_gate_validation": true,
     "harbor_package_generation": true,
-    "harbor_lint": false,
+    "harbor_lint": true,
     "harbor_execution": false
   }
 }
 ```
 
-Capabilities report what is implemented in this build. `repository_analysis`, `discovery`, `task_generation`, `reference_solutions`, `test_execution`, `eight_gate_validation`, and `harbor_package_generation` are true because those code paths are real. `local_test_execution_enabled`, `harbor_lint`, and `harbor_execution` report runtime readiness, not implementation intent; they stay false until the operator opts in and the required tools are installed. `pipeline` stays false until every stage is verified end to end, including a real Harbor trial.
+Capabilities report what is implemented in this build. `repository_analysis`, `discovery`, `task_generation`, `reference_solutions`, `test_execution`, `eight_gate_validation`, and `harbor_package_generation` are true because those code paths are real. `local_test_execution_enabled`, `harbor_lint`, and `harbor_execution` report runtime readiness, not implementation intent. On this machine `harbor_lint` is true because Harbor CLI `0.25.0` is installed; `harbor_execution` stays false until the operator opts in and a Docker daemon is reachable. `pipeline` stays false until every stage is verified end to end, including a real Harbor trial.
 
 ### Repository
 

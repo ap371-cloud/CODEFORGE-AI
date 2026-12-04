@@ -98,6 +98,7 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 - `harbor.py` generates Harbor v0.25.0 task trees, runs version-gated lint when the CLI is available, and requires explicit opt-in plus Docker for execution. A zero CLI exit code alone is not treated as a successful trial.
 - Generated verifier configs use `environment_mode = "separate"`, and Dockerfiles install exact `pytest==9.0.2`.
 - Real package run: 25/25 packages generated under `generated_tasks/<task_id>/harbor_task`; Harbor CLI `0.25.0` lint passed all 25 with 0 findings.
+- `docs/HARBOR.md` documents the package layout, separate-verifier decision, pinned pytest, lint evidence, and Docker execution gates.
 - `reporting.py` persists per-task JSON reports and supports exact JSON download.
 - Frontend controls are wired for task-specific tests, validation, packages, lint, run, and report export.
 - No Harbor package has been executed in this environment; `execution_status` remains `not_run` and reward remains `null`.
@@ -127,6 +128,7 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 - `python -m codeforge.main generate click` → 25 tasks, all `generated`; 15 use the hunk-owner fallback where the diff changes no definition.
 - `python -m codeforge.main reference --limit 25` → 25/25 references extracted, five checks passed per task, 269 test rows recorded as `not_run`.
 - Harbor package batch → 25/25 generated; `harbor lint` passed 25/25 with 0 findings; all `execution_status` remain `not_run`.
+- Live API smoke on `http://127.0.0.1:8765/`: `/api/health`, `/api/meta`, `/api/tasks`, `/api/harbor/packages`, and `/` returned 200; 1 repository, 25 tasks, 25 packages; live `POST /api/harbor/packages/task_34e513b402/lint` returned `passed` with no findings.
 - Live API on `http://127.0.0.1:8002/`: `POST /api/repositories` with the click URL returned `analyzed`; unsupported URL returned `400 unsupported_repository`; `POST /api/discovery` returned the same 25 candidates; `POST /api/tasks/generate` returned a task for the selected candidate.
 - Live UI on the same server: repository table shows the real SHA, comma-separated source/test directories, `0 detected` dependencies; form submission returned `Repository registered`; Discover rendered live candidates; selecting a candidate and generating moved the task count 3 → 4 with status `Generated 1 task(s)`; 0 console errors.
 - Reference UI: task picker loaded generated tasks, extract/re-extract produced a patch preview and test plan, switching tasks reloaded the correct reference, and generation's Open action routed to the solution view; 0 console errors.

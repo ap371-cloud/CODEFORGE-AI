@@ -13,6 +13,8 @@
 - Eight-gate validation snapshot and per-task JSON reporting with exact export.
 - Harbor v0.25.0 package generation, version-gated lint, and opt-in Docker execution path.
 - Generated and linted all 25 Harbor packages; `harbor lint` passed 25/25 with zero findings.
+- `docs/HARBOR.md` with package layout, lint decisions, verified lint evidence, and execution gates.
+- README rewritten as the project entry point with architecture, commands, verified evidence, API surface, gates, and limits.
 
 ### Changed
 - `reference_solutions` capability is now enabled; Harbor execution remains runtime-dependent and disabled by default.

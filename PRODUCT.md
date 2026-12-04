@@ -32,7 +32,7 @@ Local engineering tool used before a hackathon demo and during evaluation. Opera
 - Prototype data is allowed only behind an explicit `?demo=1` mode and must be labelled as illustrative sample data.
 - Production data must come from the Python backend; no fabricated counts, statuses, rewards, or execution history.
 - Target repository: `pallets/click`; Harbor is pinned to v0.25.x.
-- Docker/WSL are absent in the current environment, so Harbor execution cannot be claimed until that dependency is available.
+- No usable Docker daemon is available in the current Windows-only environment, so Harbor trial execution cannot be claimed until that dependency is available.
 - No credentials, API keys, or network-based AI calls are required by the initial pipeline.
 
 ## Brand Commitments
@@ -41,7 +41,11 @@ Name: **CODEFORGE AI — Automated Coding Task Generation & Validation Platform*
 
 ## Evidence on Hand
 
-No execution evidence exists yet. Any numbers or statuses shown in prototype mode are synthetic interface samples and must never be presented as real pipeline output.
+- Real `pallets/click` run at `08b803cf32ceb2ae6a772c62d5da42757a897d44`: 529 commits scanned, 25 candidates, 25 tasks.
+- 25/25 reference sets extracted; 269 test-plan rows recorded as `not_run`.
+- 25/25 Harbor `0.25.0` packages generated and linted with zero findings.
+- 63 automated tests pass.
+- No reference test execution or Harbor trial has run, so rewards and fully validated tasks are not claimed. Sample-mode numbers remain illustrative and must never be presented as pipeline evidence.
 
 ## Product Principles
 
