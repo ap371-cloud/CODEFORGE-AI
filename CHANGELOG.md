@@ -15,6 +15,7 @@
 
 ### Changed
 - `reference_solutions` capability is now enabled; Harbor execution remains runtime-dependent and disabled by default.
+- API contracts now match live responses for meta runtime readiness, reference test plans, eight-gate validation, Harbor packages, and reports.
 - Frontend cache token bumped to `v=0.1.4`.
 - Test suite now covers reference extraction, execution limits, validation, Harbor packaging, and reporting.
 
