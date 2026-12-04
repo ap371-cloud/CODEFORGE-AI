@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from .config import Settings
 from .repository import GitFailed, RepositoryManager, run_git
@@ -180,7 +180,12 @@ def _safe_repo_path(value: str) -> str | None:
         return None
     path = Path(value)
     windows_path = PureWindowsPath(value)
-    if path.is_absolute() or windows_path.is_absolute() or windows_path.drive:
+    if (
+        path.is_absolute()
+        or windows_path.is_absolute()
+        or windows_path.drive
+        or PurePosixPath(value).is_absolute()
+    ):
         return None
     if any(part in {"", ".", ".."} for part in path.parts):
         return None

@@ -1,17 +1,17 @@
 # Development Status
 
-Last updated: Phase 6 complete — 2026-12-03
+Last updated: Phase 7 complete; Phase 8–10 implemented, runtime-dependent — 2026-12-04
 
 ## Current milestone
 
-All 25 discovered candidates are now generated tasks grounded in their evidence diffs. Reference-solution extraction and independent tests are next.
+All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. Local test execution, validation, Harbor packaging, and reporting are implemented behind explicit gates. Actual Harbor execution is still blocked because Docker and WSL are absent; no Harbor run or reward is claimed.
 
 ## Modules
 
 | Area | State | Notes |
 | --- | --- | --- |
 | Product context / design brief | Complete | `PRODUCT.md`, pinned direction, surface brief |
-| API contracts | Complete | `docs/API_CONTRACTS.md`; repository, discovery, generation endpoints implemented |
+| API contracts | Complete | `docs/API_CONTRACTS.md`; repository, discovery, generation, reference, execution, validation, Harbor, and report endpoints documented |
 | Frontend pages | Complete | 8 hash-routed views in `frontend/` |
 | Frontend verification | Complete | Live-backend run: 8/8 routes, 0 console errors, no overflow at 1440px and 390px |
 | Python foundation | Complete | FastAPI app, config, models, logging, state store, CLI |
@@ -80,6 +80,26 @@ All 25 discovered candidates are now generated tasks grounded in their evidence 
 - Real run: 25 candidates → 25 tasks, all `generated`; 23 tasks carry at least one named test in acceptance criteria; no instruction contains the evidence SHA.
 - New tests for diff-derived requirements, named test criteria, evidence-SHA containment, determinism, and API generation wiring.
 
+## Completed in Phase 7
+
+- `src/codeforge/solutions.py` — splits the evidence diff into production and test patches, validates both in a detached worktree, stages new files before the tree comparison, and enumerates feature/regression/negative test rows.
+- `src/codeforge/service.py` — `ReferenceService` persists references and test plans; re-extraction clears stale execution evidence.
+- `src/codeforge/app.py` — `GET/POST /api/tasks/{task_id}/reference`; `reference_solutions` capability enabled.
+- `src/codeforge/main.py` — `reference <task_id>` and `reference --limit N` commands.
+- `frontend/assets/app.js` — task picker, extract/re-extract action, patch preview, and test-plan rendering.
+- `docs/REFERENCE_SOLUTIONS.md` — extraction rules, checks, API/CLI, real run, and limits.
+- Real run: 25/25 tasks extracted; all five checks passed for every task; 202 feature + 42 regression + 25 negative rows, all `not_run`.
+- Tests were not executed during extraction. A task remains `generated`.
+
+## Phase 8–10 implementation
+
+- Local reference-test execution is implemented in `execution.py` and `execution_service.py`; it is disabled by default, uses a disposable worktree, isolates environment variables, and enforces time/log/test budgets.
+- `validation.py` produces the eight-gate evidence snapshot. Missing evidence stays `not_run`; only a complete pass can mark a task `validated`.
+- `harbor.py` generates Harbor v0.25.0 task trees, runs version-gated lint when the CLI is available, and requires explicit opt-in plus Docker for execution. A zero CLI exit code alone is not treated as a successful trial.
+- `reporting.py` persists per-task JSON reports and supports exact JSON download.
+- Frontend controls are wired for task-specific tests, validation, packages, lint, run, and report export.
+- No Harbor package has been executed in this environment; reward remains `null`.
+
 ## Real repository facts
 
 - Clone: `https://github.com/pallets/click` at `08b803cf32ceb2ae6a772c62d5da42757a897d44` (`Python 3.11 cleanups (#3921)`, 2026-11-16).
@@ -98,24 +118,16 @@ All 25 discovered candidates are now generated tasks grounded in their evidence 
 
 ## Latest successful verification
 
-- `python -m pytest -q` → 42 passed, 1 third-party deprecation warning.
+- `python -m pytest -q` → 63 passed, 1 third-party deprecation warning.
 - `python -m codeforge.main sync click` → pinned SHA above, real directory and module counts.
 - `python -m codeforge.main discover click --limit 25` → 529 commits scanned, 25 accepted, 1 duplicate; skip breakdown recorded in `docs/DISCOVERY.md`.
 - `python -m codeforge.main generate click` → 25 tasks, all `generated`; 15 use the hunk-owner fallback where the diff changes no definition.
+- `python -m codeforge.main reference --limit 25` → 25/25 references extracted, five checks passed per task, 269 test rows recorded as `not_run`.
 - Live API on `http://127.0.0.1:8002/`: `POST /api/repositories` with the click URL returned `analyzed`; unsupported URL returned `400 unsupported_repository`; `POST /api/discovery` returned the same 25 candidates; `POST /api/tasks/generate` returned a task for the selected candidate.
 - Live UI on the same server: repository table shows the real SHA, comma-separated source/test directories, `0 detected` dependencies; form submission returned `Repository registered`; Discover rendered live candidates; selecting a candidate and generating moved the task count 3 → 4 with status `Generated 1 task(s)`; 0 console errors.
+- Reference UI: task picker loaded generated tasks, extract/re-extract produced a patch preview and test plan, switching tasks reloaded the correct reference, and generation's Open action routed to the solution view; 0 console errors.
 - Route and viewport regression: 8/8 routes loaded, no horizontal overflow at 1440px or 390px.
 
 ## Next milestone
 
-Phase 7: reference solution and independent test extraction. Use an isolated worktree to materialise the evidence diff, split feature/regression/negative tests without copying the patch into the instruction, and record real execution evidence. Harbor packaging stays after validation exists.
-
-
-## Phase 7/8 implementation update
-
-- Harbor packages are generated per task with the pinned baseline, repository URL, solution patch, evidence test patch, Docker environment, Oracle solve script, and a reward-file verifier.
-- Harbor lint is invoked only after checking the installed CLI version against the configured pin.
-- Harbor reference execution uses Harbor's local job runner with the Oracle agent and a Docker environment. It remains opt-in and records reward/result evidence; no successful status is inferred from a zero CLI exit code alone.
-- Validation treats extracted test rows as not_run until they have actual execution outcomes.
-- Frontend controls are wired to task-specific test, validation, package, lint, and run endpoints; report exports are selected per task.
-- Local execution no longer inherits arbitrary environment variables from the host and rejects Windows drive-qualified test paths.
+End-to-end verification with a real local test run for a trusted task, then Harbor CLI installation and Docker-backed execution. Until Docker and WSL exist, Harbor lint and trial execution remain unverified and rewards stay unset.

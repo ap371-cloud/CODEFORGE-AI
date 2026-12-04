@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-04
+
+### Added
+- Reference extraction: split the evidence diff into production and test patches, materialise them in a detached worktree, and verify the patched files against the evidence commit.
+- `solution.patch`, `tests.patch`, and `metadata.json` artifacts per task, with five recorded checks.
+- Test plan extraction into feature, regression, and negative rows; every row starts as `not_run`.
+- `GET/POST /api/tasks/{task_id}/reference`, `codeforge reference <task_id>`, and `--limit` batch extraction.
+- Reference UI: task picker, extract/re-extract action, patch preview, and test-plan display.
+- `docs/REFERENCE_SOLUTIONS.md` with the extraction rules, checks, API/CLI contract, and real run facts.
+- Opt-in local reference-test execution with isolated environment variables, worktrees, and time/log/test budgets.
+- Eight-gate validation snapshot and per-task JSON reporting with exact export.
+- Harbor v0.25.0 package generation, version-gated lint, and opt-in Docker execution path.
+
+### Changed
+- `reference_solutions` capability is now enabled; Harbor execution remains runtime-dependent and disabled by default.
+- Frontend cache token bumped to `v=0.1.4`.
+- Test suite now covers reference extraction, execution limits, validation, Harbor packaging, and reporting.
+
+### Fixed
+- Patch context lines were being stripped by `run_git`; patch-fidelity reads now keep whitespace intact.
+- New files created by `git apply` were invisible to the tree check; extraction now stages touched files before comparing.
+- POSIX-absolute test paths are rejected on Windows instead of slipping through as root-relative paths.
+- Windows cannot set POSIX executable bits, so Harbor script-mode assertions are platform-aware; generated scripts still run in Linux containers.
+- `index.html` was re-saved as UTF-8 without a BOM after mixed encoding crept into the status text.
+
 ## 2026-12-03
 
 ### Added

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -82,14 +83,17 @@ def test_harbor_package_generation_creates_valid_task_tree(tmp_path: Path) -> No
     assert (root / "environment" / "Dockerfile").is_file()
     assert (root / "solution" / "solution.patch").read_text(encoding="utf-8") == solution_patch.read_text(encoding="utf-8")
     assert (root / "solution" / "tests.patch").is_file()
-    assert (root / "solution" / "solve.sh").stat().st_mode & 0o111
+    # Windows chmod cannot set POSIX executable bits; Harbor runs these scripts in Linux.
+    if os.name != "nt":
+        assert (root / "solution" / "solve.sh").stat().st_mode & 0o111
     solve_script = (root / "solution" / "solve.sh").read_text(encoding="utf-8")
     assert "grep -q '^diff --git '" in solve_script
     dockerfile = (root / "environment" / "Dockerfile").read_text(encoding="utf-8")
     assert "https://github.com/pallets/click" in dockerfile
     assert baseline in dockerfile
     assert "ARG CODEFORGE_REPOSITORY_URL" not in dockerfile
-    assert (root / "tests" / "test.sh").stat().st_mode & 0o111
+    if os.name != "nt":
+        assert (root / "tests" / "test.sh").stat().st_mode & 0o111
     assert package["lint_status"] == "not_run"
     assert package["execution_status"] == "not_run"
     assert store.load()["harbor_packages"][0]["task_id"] == "task_demo"

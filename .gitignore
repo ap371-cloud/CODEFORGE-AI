@@ -8,6 +8,7 @@ state/
 generated_tasks/
 *.egg-info/
 .impeccable/
+.serena/
 .playwright-mcp/
 
 .env

@@ -28,12 +28,13 @@ These contracts are written before endpoint implementation. The frontend prototy
     "repository_analysis": true,
     "discovery": true,
     "task_generation": true,
+    "reference_solutions": true,
     "harbor_execution": false
   }
 }
 ```
 
-Capabilities report what is implemented in this build. `repository_analysis`, `discovery`, and `task_generation` are true because clone, baseline pinning, AST analysis, history mining, and deterministic task construction are real; `pipeline` stays false until reference solutions and validation exist.
+Capabilities report what is implemented in this build. `repository_analysis`, `discovery`, `task_generation`, and `reference_solutions` are true because clone, baseline pinning, AST analysis, history mining, deterministic task construction, and reference/test extraction are real; `pipeline` stays false until the eight validation gates and Harbor execution exist.
 
 ### Repository
 
@@ -210,6 +211,45 @@ Unknown or unanalyzed repository returns `409 repository_not_ready`. Git failure
 | Git read failure | 502 | `git_failed` |
 
 Response: `{ "items": [ ...task objects... ], "source": "pipeline" }`. Generation does not execute tests and never sets `status: "validated"`.
+
+### Reference solutions and tests
+
+`POST /api/tasks/{task_id}/reference` extracts the oracle from the task's evidence diff. It writes `generated_tasks/<task_id>/solution.patch`, `tests.patch`, and `metadata.json`, applies both patches in a disposable worktree, and verifies that the patched files match the evidence commit. Response:
+
+```json
+{
+  "task_id": "task_34e513b402",
+  "repository_id": "click",
+  "baseline_commit": string,
+  "evidence_commit": string,
+  "changed_files": string[],
+  "test_files": string[],
+  "artifacts": {
+    "solution_patch": string,
+    "tests_patch": string,
+    "metadata": string
+  },
+  "checks": [{ "name": string, "passed": boolean, "detail": string }],
+  "prepared_at": string,
+  "patch": string,
+  "tests": {
+    "feature": [{ "id": string, "name": string, "file": string, "expected": string, "status": "not_run" }],
+    "regression": [{ "id": string, "name": string, "file": string, "expected": string, "status": "not_run" }],
+    "negative": [{ "id": string, "name": string, "file": string, "expected": string, "status": "not_run" }]
+  }
+}
+```
+
+`GET /api/tasks/{task_id}/reference` returns the stored reference and its current test plan without re-extracting. Extraction proves patch applicability and tree identity; it does not execute tests. Every test row starts as `not_run`.
+
+| Case | Status | `error.code` |
+| --- | --- | --- |
+| Unknown task on `POST` | 404 | `task_not_found` |
+| No extractable source/test files, or empty solution patch | 409 | `reference_unavailable` |
+| Patch does not apply or patched tree drifts from evidence | 409 | `reference_unavailable` |
+| Git checkout/worktree failure | 502 | `git_failed` |
+| No stored reference on `GET` | 404 | `reference_not_found` |
+| Stored patch file missing on `GET` | 500 | `reference_artifact_missing` |
 
 ### Reference test execution
 
