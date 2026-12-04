@@ -4,7 +4,7 @@ Date: 2026-12-05
 Branch: `feat/complete-test-validation-pipeline`
 Previous audited HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d`
 Current code HEAD: `464f17d` (`Parse Harbor 0.25 eval reward stats`), with Tests and Harbor Oracle CI green
-Current pass: docs/frontend reconciliation after `464f17d`; its commit/CI evidence is recorded after push and is not inferred from the previous green run.
+Docs/frontend reconciliation: `a4c4edb`; Tests run `47419989179` passed. Harbor Oracle is path-filtered and last ran for `464f17d`.
 
 ## Scope
 
@@ -27,7 +27,7 @@ Audit performed against the existing codebase and live local artifacts. No featu
 - Quality backfill: 25 assessed, 9 `strong`, 12 `weak`, 4 `rejected`
 - Harbor runtime: CLI `0.25.0`, lint ready; local Docker not installed/reachable; execution not ready locally
 - CI Docker trial: GitHub Actions run `47418068805` -> Harbor `0.25.0`, Docker server `29.4.2`, `task_f67c2bb6c2` 1/1 Oracle trial, reward `1.0`, package hash matched
-- CI: Tests run `47418068903` and Harbor Oracle run `47418068805` passed for `464f17d`; docs/frontend reconciliation commit pending
+- CI: Tests run `47418068903` and Harbor Oracle run `47418068805` passed for `464f17d`; docs/frontend Tests run `47419989179` passed for `a4c4edb`
 
 ## Real execution evidence
 
@@ -66,7 +66,7 @@ The second and third rows are the important trust signal: the validator rejects 
 | CLI | IMPLEMENTED, TESTED | serve/init-state/sync/discover/generate/reference/validate/quality/report/harbor-package/harbor-lint | Quality backfill is non-destructive |
 | Security controls | IMPLEMENTED, PARTIAL verification | HTTPS/catalog repo gate, path validation, argv lists, env filtering, execution opt-in, path-scoped logs | Subprocess runner is **not a sandbox** by design |
 | Concurrency safety | IMPLEMENTED, TESTED | Non-blocking execution lock; concurrent request -> `409 test_execution_unavailable` | Prevents overlapping worktree runs |
-| CI/CD | IMPLEMENTED, VERIFIED for `464f17d` | `.github/workflows/tests.yml` adds fixture E2E and failure artifact upload; `.github/workflows/harbor-oracle.yml` runs Docker/Harbor lint and a real Oracle trial | Tests `47418068903` and Harbor Oracle `47418068805` passed; docs reconciliation commit pending |
+| CI/CD | IMPLEMENTED, VERIFIED | `.github/workflows/tests.yml` adds fixture E2E and failure artifact upload; `.github/workflows/harbor-oracle.yml` runs Docker/Harbor lint and a real Oracle trial | Tests `47418068903` and Harbor Oracle `47418068805` passed for `464f17d`; docs/frontend Tests `47419989179` passed for `a4c4edb` |
 | Documentation | IMPLEMENTED | README, DEVELOPMENT_STATUS, API contracts, Harbor/reference/discovery/generation/analysis docs, audit/report/plan | Final report distinguishes local/CI/Docker/Harbor verification |
 | Database/migrations | N/A by design | Atomic JSON store | No database introduced |
 
@@ -117,7 +117,7 @@ The second and third rows are the important trust signal: the validator rejects 
 | Fixture E2E | Verified locally: 7 gates passed, Harbor gate not_run, report written offline |
 | Static checks | Verified locally: `compileall`, `node --check` |
 | Live API/frontend smoke | Verified locally on port 8767 after the final UI edit |
-| CI | Tests `47418068903` and Harbor Oracle `47418068805` passed for `464f17d`; docs reconciliation commit pending |
+| CI | Tests `47418068903` and Harbor Oracle `47418068805` passed for `464f17d`; docs/frontend Tests `47419989179` passed for `a4c4edb` |
 | Docker | Local unavailable (`docker_installed=false`, `docker_ready=false`); CI Docker server `29.4.2` used for the trial |
 | Harbor package/lint | Original 25/25 lint passed; regenerated target-scoped `task_f67c2bb6c2` passed again |
 | Harbor trial/reward | Verified on CI for `task_f67c2bb6c2`: reward `1.0`, 1/1 trial, logs persisted |

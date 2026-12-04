@@ -5,7 +5,7 @@ Project: CodeForge AI (`ap371-cloud/CODEFORGE-AI`)
 Branch: `feat/complete-test-validation-pipeline`
 Previous audited implementation HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d` (previous green run)
 Current code HEAD: `464f17d` (`Parse Harbor 0.25 eval reward stats`), with Tests and Harbor Oracle CI green
-Current pass: docs/frontend reconciliation after `464f17d`; its commit is recorded after push and is not inferred from the previous HEAD.
+Docs/frontend reconciliation: `a4c4edb`; Tests run `47419989179` passed. The Harbor Oracle workflow is path-filtered and last ran for `464f17d`.
 
 ## Executive result
 
@@ -64,7 +64,7 @@ This is the core trust result: the system does not convert a partial or all-pass
 | Offline fixture E2E | **Verified**: 7 gates passed, Harbor gate `not_run`, report written, no network |
 | Local API/frontend | **Verified**: health, meta, tasks, reports, Harbor packages, JSON/CSV downloads, and root returned 200 on port 8767 |
 | Local execution | **Verified (sample)**: 3 tasks, 10 reference rows, 7 baseline rows |
-| CI | **Verified**: Tests run `47418068903` and Harbor Oracle run `47418068805` passed for `464f17d`; docs reconciliation commit pending |
+| CI | **Verified**: Tests run `47418068903` and Harbor Oracle run `47418068805` passed for `464f17d`; docs/frontend Tests run `47419989179` passed for `a4c4edb` |
 | Harbor package/lint | **Verified**: 25/25 original generated/linted; regenerated target-scoped package passed |
 | Docker | **Local unavailable**: `docker_installed=false`, `docker_ready=false`; CI Docker used instead |
 | Harbor trial/reward | **Verified on CI**: `task_f67c2bb6c2`, 1/1 trial, reward `1.0`, logs and summary persisted |

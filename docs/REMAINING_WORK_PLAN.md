@@ -4,7 +4,7 @@ Date: 2026-12-05
 Branch: `feat/complete-test-validation-pipeline`
 Previous audited HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d`
 Current code HEAD: `464f17d` (`Parse Harbor 0.25 eval reward stats`), with Tests and Harbor Oracle CI green
-Current pass: docs/frontend reconciliation; its commit is recorded after push, not inferred from the previous HEAD.
+Docs/frontend reconciliation: `a4c4edb`; Tests run `47419989179` passed. Harbor Oracle is path-filtered and last ran for `464f17d`.
 
 ## Status key
 
@@ -31,7 +31,7 @@ Current pass: docs/frontend reconciliation; its commit is recorded after push, n
 | Saved log access | DONE | `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference\|baseline`, path-scoped to `generated_tasks/`. |
 | Frontend | DONE | Real dashboard state, quality badges, distinct status badges, baseline comparison, report body preview, JSON/CSV downloads, demo records isolated behind `?demo=1`. |
 | Tests and static checks | VERIFIED | `python -m pytest -q` -> 85 passed, 1 third-party warning; offline fixture E2E passed; `compileall` and `node --check` pass. |
-| CI | VERIFIED for `464f17d` | Tests run `47418068903` passed; Harbor Oracle run `47418068805` passed in 1m42s with reward `1.0`. Docs/frontend reconciliation commit is pending CI. |
+| CI | VERIFIED | Tests run `47418068903` and Harbor Oracle run `47418068805` passed for `464f17d`; docs/frontend Tests run `47419989179` passed for `a4c4edb`. |
 
 ## Known bugs and quality findings
 
@@ -64,7 +64,7 @@ Current pass: docs/frontend reconciliation; its commit is recorded after push, n
 | P3 | PDF export | MISSING | JSON and CSV are complete. PDF needs a dependency decision. |
 | P3 | Clean legacy mojibake in README/DEVELOPMENT_STATUS | MISSING | Cosmetic; do with an encoding-aware rewrite, not blind replacement. |
 | P4 | CI for code HEAD `464f17d` | DONE | Tests `47418068903` and Harbor Oracle `47418068805` passed. |
-| P4 | CI for docs/frontend reconciliation commit | PARTIAL | Pending push; do not claim CI until the workflows finish. |
+| P4 | CI for docs/frontend reconciliation commit | DONE | Tests run `47419989179` passed for `a4c4edb`; Harbor Oracle is path-filtered and did not rerun for docs-only changes. |
 | P4 | PR #1 description refresh | DONE after update | Keep evidence and limitations accurate; do not merge. |
 
 ## Security and operational notes

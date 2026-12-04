@@ -139,6 +139,7 @@ The real Harbor Oracle trial now has execution evidence. The frozen `task_f67c2b
 - `python -m codeforge.main validate` -> `task_f67c2bb6c2` all eight gates passed after the CI trial; `task_c4dd0cd968` and `task_34e513b402` Gate 7 failed and stay failed.
 - `python -m codeforge.main harbor-package task_f67c2bb6c2` + `harbor-lint` -> target-scoped package, `package_hash` recorded, lint passed with 0 findings.
 - GitHub Actions Tests run `47418068903` -> success; Harbor Oracle run `47418068805` -> success in 1m42s, package hash matched, trial summary `status=passed`, `reward=1.0`, `completed=1`, `errored=0`.
+- Docs/frontend reconciliation commit `a4c4edb` -> Tests run `47419989179` success. Harbor Oracle is path-filtered and last ran for `464f17d`.
 - Live API smoke on port 8767 -> `/api/health` `ok`, 25 tasks, 3 reports, 25 Harbor packages, JSON and CSV downloads 200, root 200; `task_f67c2bb6c2` Gate 7 `passed` and overall report `passed`.
 - `python -m codeforge.main sync click` → pinned SHA above, real directory and module counts.
 - `python -m codeforge.main discover click --limit 25` → 529 commits scanned, 25 accepted, 1 duplicate; skip breakdown recorded in `docs/DISCOVERY.md`.
