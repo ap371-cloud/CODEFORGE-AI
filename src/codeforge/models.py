@@ -78,6 +78,7 @@ class TaskRecord(BaseModel):
     changed_files: list[str] = Field(default_factory=list)
     test_files: list[str] = Field(default_factory=list)
     execution_status: str | None = None
+    quality: dict = Field(default_factory=dict)
     generated_at: datetime | None = None
 
 

@@ -13,13 +13,14 @@ The current workspace pipeline state is a real run against [`pallets/click`](htt
 | Stage | Verified result |
 | --- | --- |
 | History scan | 529 commits scanned, 25 candidates accepted, 1 duplicate collapsed |
-| Task generation | 25/25 deterministic tasks, all `generated` |
+| Task generation | 25/25 deterministic tasks, all `generated`; current generator links added/modified tests and baseline criterion |
+| Task quality | 25 assessed: 9 strong, 12 weak, 4 rejected with explicit reasons |
 | Reference extraction | 25/25 references, five checks passed per task |
-| Test plan | 269 rows: 202 feature, 42 regression, 25 negative |
+| Test plan | 269 rows: 202 feature, 42 regression, 25 negative (stored before extraction hardening) |
 | Local test execution | 10/269 reference rows passed on 3 tasks; 7 baseline rows captured (2 failed, 5 passed) |
-| Harbor packages | 25/25 generated, 25/25 passed Harbor `0.25.0` lint, 0 findings |
-| Automated tests | 73 passed |
-| Harbor trial execution | Not run — no usable Docker daemon in this Windows-only setup; reward stays `null` |
+| Harbor packages | 25/25 original generated, 25/25 original lint passed; one target-scoped package regenerated and linted again, 0 findings |
+| Automated tests | 81 passed, including an offline fixture E2E |
+| Harbor trial execution | Not run - no usable Docker daemon in this Windows-only setup; reward stays `null` |
 
 The distinction matters: package generation and static lint are verified, but no Docker trial, reward, or fully validated task is claimed.
 
@@ -55,8 +56,11 @@ python -m codeforge.main sync click
 python -m codeforge.main discover click --limit 25
 python -m codeforge.main generate click --limit 25
 python -m codeforge.main reference --limit 25
+python -m codeforge.main quality
 python -m codeforge.main validate task_34e513b402
 python -m codeforge.main report task_34e513b402
+python -m codeforge.main harbor-package task_34e513b402
+python -m codeforge.main harbor-lint task_34e513b402
 python -m codeforge.main serve
 ```
 
@@ -88,7 +92,7 @@ The full request/response contract is in [`docs/API_CONTRACTS.md`](docs/API_CONT
 4. Test patch applies at the baseline
 5. Patched tree reconstructs the evidence commit
 6. Extracted test plan is present
-7. Reference tests pass and feature tests fail on the unfixed baseline
+7. Reference tests pass and every changed feature/negative test fails on the unfixed baseline
 8. Harbor package lint and trial validation passed
 
 A task becomes `validated` only when all eight gates pass. Missing evidence is stored as `not_run`. Feature tests that also pass on the baseline fail gate 7 because they do not demonstrate the missing behaviour.
@@ -111,13 +115,13 @@ generated_tasks/<task_id>/harbor_task/
 └── tests/test.sh
 ```
 
-Generated verifiers use a separate environment sandbox, and the image pins `pytest==9.0.2` so lint and trial runs are reproducible. See [`docs/HARBOR.md`](docs/HARBOR.md) for the package contract and evidence.
+Generated verifiers use a separate environment sandbox, run only extracted test targets, and the image pins `pytest==9.0.2` so lint and trial runs are reproducible. Package records bind a directory hash and verification targets; old packages must be regenerated before relying on those fields. See [`docs/HARBOR.md`](docs/HARBOR.md) for the package contract and evidence.
 
 ## Safety and limits
 
 - Local test execution is **disabled by default**. Repository tests execute arbitrary code and the subprocess runner is **not a security sandbox**.
 - Enable local execution only for trusted repositories: set `execution.allow_local_execution: true` or `CODEFORGE_ALLOW_LOCAL_EXECUTION=true`.
-- Baseline capture is enabled by default (`execution.capture_baseline` / `CODEFORGE_CAPTURE_BASELINE`). Feature tests run once on the unfixed baseline and once after the reference patch.
+- Baseline capture is enabled by default (`execution.capture_baseline` / `CODEFORGE_CAPTURE_BASELINE`). Feature and negative tests run once on the unfixed baseline and once after the reference patch.
 - Saved test logs are available through the task log endpoint, scoped to the generated-tasks directory.
 - Harbor execution requires explicit opt-in, Harbor CLI `0.25.0`, and a reachable Docker daemon.
 - Only catalogued repositories are accepted, over HTTPS, at pinned commits.

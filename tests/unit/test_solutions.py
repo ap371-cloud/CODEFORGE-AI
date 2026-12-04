@@ -101,6 +101,62 @@ def test_reference_patch_and_tests_come_from_evidence(tmp_path: Path) -> None:
     assert all(row["status"] == "not_run" for row in reference["tests"]["feature"])
 
 
+def test_extraction_excludes_context_and_docstring_only_tests(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    run_git(root, "init", "--quiet")
+    run_git(root, "config", "user.email", "test@example.invalid")
+    run_git(root, "config", "user.name", "Test")
+    write(root / "src" / "pkg" / "__init__.py", "")
+    write(root / "src" / "pkg" / "core.py", "def target():\n    return 1\n")
+    write(
+        root / "tests" / "test_core.py",
+        "import pytest\n\nfrom pkg.core import target\n\n\n"
+        "def test_changed():\n    assert target() == 1\n\n\n"
+        "def test_docstring_only():\n    \"\"\"Old documentation.\"\"\"\n    assert target() == 1\n\n\n"
+        "def test_context_only():\n    assert target() == 1\n",
+    )
+    base = commit(root, "Initial target")
+    write(root / "src" / "pkg" / "core.py", "def target():\n    return 2\n")
+    write(
+        root / "tests" / "test_core.py",
+        "import pytest\n\nfrom pkg.core import target\n\n\n"
+        "def test_changed():\n    assert target() == 2\n\n\n"
+        "def test_docstring_only():\n    \"\"\"New documentation only.\"\"\"\n    assert target() == 1\n\n\n"
+        "def test_context_only():\n    assert target() == 1\n\n\n"
+        "class TestRejects:\n"
+        "    def test_empty_payload(self):\n"
+        "        with pytest.raises(ValueError):\n"
+        "            target()\n\n"
+        "    def test_mixed_assertion(self):\n"
+        "        with pytest.raises(ValueError):\n"
+        "            target()\n"
+        "        assert target() == 2\n",
+    )
+    evidence = commit(root, "Update target and its tests")
+    reference = prepare_reference(
+        root,
+        {
+            "id": "task_demo",
+            "repository_id": "demo",
+            "baseline_commit": base,
+            "evidence_commit": evidence,
+            "changed_files": ["src/pkg/core.py"],
+            "test_files": ["tests/test_core.py"],
+        },
+        tmp_path / "artifacts",
+        tmp_path / "worktrees" / "task_demo",
+    )
+
+    tests = reference["tests"]
+    assert [row["name"] for row in tests["feature"]] == ["test_changed", "test_mixed_assertion"]
+    assert [row["name"] for row in tests["negative"]] == ["test_empty_payload"]
+    assert tests["feature"][1]["class_name"] == "TestRejects"
+    assert tests["feature"][1]["mixed_assertions"] is True
+    assert "test_docstring_only" in tests["diagnostics"]["docstring_only"]
+    assert "test_context_only" in tests["diagnostics"]["context_only"]
+
+
 def test_reference_is_readable_after_extraction(tmp_path: Path) -> None:
     facts = build_history(tmp_path)
     artifacts = tmp_path / "artifacts"

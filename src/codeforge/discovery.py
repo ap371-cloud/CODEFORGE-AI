@@ -110,7 +110,7 @@ def discover_candidates(
         if source_churn < MIN_SOURCE_CHURN:
             stats.skipped["too_small"] += 1
             continue
-        if source_churn > MAX_SOURCE_CHURN or sum(c.deletions for c in source_changes) == 0:
+        if source_churn > MAX_SOURCE_CHURN or sum(c.additions for c in source_changes) == 0:
             stats.skipped["too_large_or_deletion_only"] += 1
             continue
 

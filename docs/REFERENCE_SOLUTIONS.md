@@ -18,7 +18,7 @@ Reference extraction turns a generated task into an auditable oracle: a producti
 4. Run `git apply --check` for both patches, then apply them for real.
 5. Stage the touched files with `git add -A`. New files are untracked after `git apply`, so staging is required before the tree comparison.
 6. Compare `git diff --cached --name-only <evidence_commit> -- <touched files>`. Any drift fails the extraction.
-7. Parse the patched test files and enumerate test functions touched by the test patch. Functions that use `pytest.raises` become negative rows; the rest become feature rows. Each touched test file also gets one regression row.
+7. Parse the patched test files and keep only test functions whose behavioral body changed. Context-only functions, docstring-only edits, removed tests, uncollectable targets, and tests outside the changed-symbol map are recorded as diagnostics instead of behavior rows. `pytest.raises` with no other assertion becomes a negative row; mixed raises/assertion tests stay feature rows. Class-qualified targets are preserved. Each touched test file also gets one regression row.
 8. Remove the worktree and persist the artifacts.
 
 The worktree is always removed in a `finally` block, including failed checks. The repository checkout itself is never modified.
@@ -48,6 +48,10 @@ Every extracted task records these checks:
 
 The tree check is not a test run. It proves that the oracle patches represent the historical change; it does not prove that the tests pass at that commit.
 
+## Extraction diagnostics
+
+Every test plan includes `diagnostics` with `context_only`, `docstring_only`, `removed_tests`, `not_collectable`, `missing_targets`, and `unmapped_tests`. These arrays explain why a changed test file did not produce a behavioral row. A non-empty feature/negative plan is required for Gate 6; a regression-only plan fails Gate 6 because it cannot demonstrate the missing behavior.
+
 ## API and CLI
 
 `POST /api/tasks/{task_id}/reference` extracts and persists a reference. The call is synchronous and idempotent: re-extraction replaces the saved artifacts and test plan.
@@ -75,8 +79,10 @@ python -m codeforge.main reference --limit 25
 - Tasks processed: 25 of 25.
 - Tasks with all five checks passing: 25.
 - Test plan rows: 269 total — 202 feature, 42 regression, 25 negative.
-- Rows executed: 0. Every row is `status: "not_run"`.
-- No task status changed from `generated`; no task became `validated`.
+- Rows executed: 0 at extraction time. Later local runs populated 10 reference rows and 7 baseline rows.
+- No task status changed by extraction; no task became `validated`.
+
+The stored 269-row plan predates the extraction hardening. New extraction is covered by tests and was checked read-only against `task_34e513b402`, where only the discriminating `test_sentinel_value_is_a_bare_object` remains a feature row. Existing evidence was preserved rather than silently re-extracted.
 
 ## Limits and safety
 

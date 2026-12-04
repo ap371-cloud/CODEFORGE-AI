@@ -169,10 +169,26 @@ function badge(status, label) {
     infrastructure_error: ["badge-danger", "dot-danger"],
     sample: ["badge-warning", "dot-warn"],
     duplicate: ["badge-warning", "dot-warn"],
+    strong: ["badge-success", "dot-ok"],
+    weak: ["badge-warning", "dot-warn"],
+    rejected: ["badge-danger", "dot-danger"],
+    not_assessed: ["badge", "dot-muted"],
   };
   const [cls, dot] = map[status] || ["badge", "dot-muted"];
   const text = label || String(status).replace(/_/g, " ");
   return `<span class="badge ${cls}"><span class="dot ${dot}" aria-hidden="true"></span>${esc(text)}</span>`;
+}
+
+function qualityBadge(task) {
+  const quality = task?.quality;
+  if (!quality) return badge("not_assessed", "not assessed");
+  const label = `${quality.classification || "weak"} · ${quality.quality_score ?? "?"}/100`;
+  return `<span title="${esc((quality.rejection_reasons || []).join("; "))}">${badge(quality.classification || "weak", label)}</span>`;
+}
+
+function endpointErrorBanner() {
+  if (!state.endpointErrors?.length) return "";
+  return `<div class="callout callout-error">${icon("warning")}<span><strong>Some endpoints failed.</strong><ul class="list">${state.endpointErrors.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></span></div>`;
 }
 
 function sourceLabel(source) {
@@ -350,27 +366,34 @@ function renderLoading() {
 
 function renderDashboard() {
   const repo = repositories()[0];
-  const validated = tasks().filter((task) => task.status === "validated").length;
-  const failed = tasks().filter((task) => task.status === "failed").length;
-  const canRun = Boolean(state.meta?.capabilities?.pipeline);
+  const allTasks = tasks();
+  const validated = allTasks.filter((task) => task.status === "validated").length;
+  const rejectedIds = new Set(allTasks.filter((task) => task.status === "failed" || task.quality?.classification === "rejected").map((task) => task.id));
+  const strongQuality = allTasks.filter((task) => task.quality?.classification === "strong").length;
+  const gateRows = gates().length ? gates() : GATES;
+  const passedGates = gateRows.filter((gate) => gate.status === "passed").length;
+  const failedGates = gateRows.filter((gate) => gate.status === "failed").length;
+  const canRun = Boolean(state.meta?.capabilities?.eight_gate_validation) && allTasks.length > 0;
+  const recentReports = [...reports()].sort((left, right) => String(right.generated_at || "").localeCompare(String(left.generated_at || ""))).slice(0, 5);
 
   return `${pageHead("Dashboard", "Eight validation gates must be backed by real evidence before any task is shown as validated.",
-    `<button class="btn btn-primary" data-action="run-validation" ${canRun ? "" : "disabled aria-disabled=true title='Backend pipeline is not connected'"}>${icon("arrow")}Run pipeline</button>`)}
+    `<button class="btn btn-primary" data-action="run-validation" ${canRun ? "" : "disabled aria-disabled=true title='Generate a task before running validation'"}>${icon("arrow")}Run validation</button>`)}
     <div class="stack">
       <div class="metric-grid">
         <div class="metric"><div class="metric-label">Task candidates</div><div class="metric-value">${candidates().length}</div><div class="metric-note">${esc(sourceLabel(state.data?.candidates?.source))}</div></div>
-        <div class="metric"><div class="metric-label">Validated tasks</div><div class="metric-value">${validated}</div><div class="metric-note">Evidence required per task</div></div>
-        <div class="metric"><div class="metric-label">Failed validations</div><div class="metric-value">${failed}</div><div class="metric-note">Failures are never hidden</div></div>
+        <div class="metric"><div class="metric-label">Generated tasks</div><div class="metric-value">${allTasks.length}</div><div class="metric-note">${strongQuality} strong quality assessment(s)</div></div>
+        <div class="metric"><div class="metric-label">Validated tasks</div><div class="metric-value">${validated}</div><div class="metric-note">All eight gates passed</div></div>
+        <div class="metric"><div class="metric-label">Rejected / failed</div><div class="metric-value">${rejectedIds.size}</div><div class="metric-note">Quality rejection or failed validation</div></div>
         <div class="metric"><div class="metric-label">Baseline commit</div><div class="metric-value small mono">${repo ? esc(repo.baseline_commit || "not pinned") : "no repository"}</div><div class="metric-note">${repo ? esc(repo.name) : "add a repository"}</div></div>
       </div>
 
       <div class="two-col">
         <section class="panel">
-          <div class="panel-head"><div><h3>Validation sequence</h3><p>Step status comes from saved run evidence</p></div>${badge("not_run", "0 of 8 complete")}</div>
-          <div class="pipeline-rail">${(gates().length ? gates() : GATES).map((gate, index) => `
+          <div class="panel-head"><div><h3>Validation sequence</h3><p>Step status comes from saved run evidence</p></div>${badge(failedGates ? "failed" : passedGates === 8 ? "passed" : "not_run", `${passedGates} of 8 complete`)}</div>
+          <div class="pipeline-rail">${gateRows.map((gate, index) => `
             <div class="gate">
               <span class="gate-index">${index + 1}</span>
-              <div><div class="gate-title">${esc(gate.title || gate.name || "Validation step")}</div><div class="gate-meta">${esc(gate.meta || gate.description || "not recorded")}</div></div>
+              <div><div class="gate-title">${esc(gate.title || gate.name || "Validation step")}</div><div class="gate-meta">${esc(gate.meta || gate.description || gate.detail || "not recorded")}</div></div>
               ${badge(gate.status || "not_run")}
             </div>`).join("")}</div>
         </section>
@@ -392,8 +415,8 @@ function renderDashboard() {
       </div>
 
       <section class="panel">
-        <div class="panel-head"><div><h3>Recent pipeline executions</h3><p>Only completed runs appear here</p></div></div>
-        ${emptyState("No execution recorded", "Run the generation pipeline to create a timestamped execution record with logs.")}
+        <div class="panel-head"><div><h3>Recent reports</h3><p>Generated report snapshots only</p></div></div>
+        ${recentReports.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Status</th><th>Generated</th><th>Export</th></tr></thead><tbody>${recentReports.map((report) => `<tr><td class="mono">${esc(report.task_id)}</td><td>${badge(report.status || "not_generated")}</td><td class="mono">${esc(report.generated_at || "unknown")}</td><td><button class="btn btn-ghost" data-action="export" data-task-id="${esc(report.task_id)}">${icon("download")}JSON</button></td></tr>`).join("")}</tbody></table></div>` : emptyState("No report recorded", "Run validation or execution to create a timestamped report.")}
       </section>
     </div>`;
 }
@@ -514,8 +537,8 @@ function renderGeneration() {
     <div class="two-col">
       <div class="stack">
         <section class="panel"><div class="panel-head"><div><h3>Generated tasks</h3><p>${allTasks.length} task(s) stored</p></div>${taskPicker()}</div>
-          <div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Inspect</th></tr></thead><tbody>
-            ${allTasks.length ? allTasks.map((item) => `<tr class="${item.id === task?.id ? "is-selected" : ""}"><td class="mono">${esc(item.id)}</td><td class="primary-cell">${esc(item.title)}</td><td>${badge(item.status || "generated")}</td><td><button class="btn btn-ghost" data-action="inspect-task" data-task-id="${esc(item.id)}">Open</button></td></tr>`).join("") : `<tr><td colspan="4">${emptyState("No tasks generated", "Select candidates and run generation to create structured tasks.")}</td></tr>`}
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Quality</th><th>Inspect</th></tr></thead><tbody>
+            ${allTasks.length ? allTasks.map((item) => `<tr class="${item.id === task?.id ? "is-selected" : ""}"><td class="mono">${esc(item.id)}</td><td class="primary-cell">${esc(item.title)}${item.quality?.rejection_reasons?.length ? `<div class="muted small">${esc(item.quality.rejection_reasons.join("; "))}</div>` : ""}</td><td>${badge(item.status || "generated")}<div class="muted small">${item.execution_status ? `execution ${esc(item.execution_status)}` : "execution not run"}</div></td><td>${qualityBadge(item)}</td><td><button class="btn btn-ghost" data-action="inspect-task" data-task-id="${esc(item.id)}">Open</button></td></tr>`).join("") : `<tr><td colspan="5">${emptyState("No tasks generated", "Select candidates and run generation to create structured tasks.")}</td></tr>`}
           </tbody></table></div>
         </section>
         <section class="panel"><div class="panel-head"><div><h3>Selected candidates</h3><p>${selected.length} queued for generation</p></div><button class="btn btn-primary" data-action="generate" ${canGenerate ? "" : `disabled aria-disabled=true title='${gateHint}'`}>Generate task package</button></div>
@@ -523,7 +546,7 @@ function renderGeneration() {
             ${selected.length ? selected.map((item) => `<tr><td class="mono">${esc(item.id)}</td><td class="primary-cell">${esc(item.title)}</td><td class="mono">${esc(item.evidence_commit)}</td></tr>`).join("") : `<tr><td colspan="3">${emptyState("No candidates selected", "Select candidates in Task Discovery.")}</td></tr>`}
           </tbody></table></div>
         </section>
-        <section class="panel"><div class="panel-head"><div><h3>Requirements preview</h3><p>${task ? esc(task.id) : "No task available"}</p></div>${task ? badge(task.status) : ""}</div>
+        <section class="panel"><div class="panel-head"><div><h3>Requirements preview</h3><p>${task ? esc(task.id) : "No task available"}</p></div>${task ? `${badge(task.status)} ${qualityBadge(task)}` : ""}</div>
           <div class="panel-body">${task ? `<ul class="list">${(task.requirements || []).map((item) => `<li>${esc(item)}</li>`).join("")}</ul>` : emptyState("No requirements yet", "Generation creates requirements from the selected evidence.")}</div>
         </section>
       </div>
@@ -565,7 +588,10 @@ function renderSolution() {
             <div class="kv"><dt>Feature tests</dt><dd>${tests.feature.length} extracted ${badge(aggregateStatus(tests.feature))}</dd></div>
             <div class="kv"><dt>Regression tests</dt><dd>${tests.regression.length} extracted ${badge(aggregateStatus(tests.regression))}</dd></div>
             <div class="kv"><dt>Negative tests</dt><dd>${tests.negative.length} extracted ${badge(aggregateStatus(tests.negative))}</dd></div>
-            <div class="kv"><dt>Execution evidence</dt><dd>${badge(aggregateStatus([...(tests.feature || []), ...(tests.regression || []), ...(tests.negative || [])]))}</dd></div>
+            <div class="kv"><dt>Reference execution</dt><dd>${badge(aggregateStatus([...(tests.feature || []), ...(tests.regression || []), ...(tests.negative || [])]))}</dd></div>
+            <div class="kv"><dt>Baseline comparison</dt><dd>${badge(baselineStatus(tests.baseline || []))}</dd></div>
+            <div class="kv"><dt>Task / execution</dt><dd>${badge(task?.status || "generated")} ${task?.execution_status ? badge(task.execution_status) : badge("not_run", "execution not run")}</dd></div>
+            <div class="kv"><dt>Quality assessment</dt><dd>${qualityBadge(task)}</dd></div>
           </dl>
         </div></section>
         <section class="panel"><div class="panel-head"><div><h3>Files changed</h3><p>Repository-relative paths only</p></div></div><div class="panel-body">${changed.length ? `<ul class="list">${changed.map((file) => `<li class="mono">${esc(file)}</li>`).join("")}</ul>` : emptyState("No files changed", "The reference patch is created in an isolated working copy.")}</div></section>
@@ -579,6 +605,15 @@ function aggregateStatus(rows) {
   if (rows.some((row) => row.status === "timeout")) return "timeout";
   if (rows.some((row) => row.status === "failed")) return "failed";
   if (rows.every((row) => row.status === "passed")) return "passed";
+  return "not_run";
+}
+
+function baselineStatus(rows) {
+  if (!rows.length) return "not_run";
+  if (rows.some((row) => row.status === "infrastructure_error")) return "infrastructure_error";
+  if (rows.some((row) => row.status === "timeout")) return "timeout";
+  if (rows.every((row) => row.status === "failed")) return "passed";
+  if (rows.some((row) => row.status === "passed")) return "failed";
   return "not_run";
 }
 
@@ -614,7 +649,7 @@ function renderTests() {
   const baselineRows = state.data?.tests?.baseline || [];
   const baselinePanel = baselineRows.length
     ? `<section class="panel">
-        <div class="panel-head"><div><h3>Baseline comparison</h3><p>Feature tests on the unfixed baseline, before the reference patch</p></div>${badge(aggregateStatus(baselineRows))}</div>
+        <div class="panel-head"><div><h3>Baseline comparison</h3><p>Changed feature/negative tests on the unfixed baseline; every row should fail</p></div>${badge(baselineStatus(baselineRows))}</div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Test ID</th><th>Behaviour checked</th><th>Expected result</th><th>Baseline run</th><th>Evidence</th></tr></thead><tbody>${testRows(baselineRows, "baseline")}</tbody></table></div>
       </section>`
     : "";
@@ -642,10 +677,10 @@ function renderHarbor() {
   return `${pageHead("Harbor Execution", "Generate a Harbor-compatible task, lint it with the pinned CLI, and run the reference solution inside Docker.", actions)}
     <div class="stack">
       <section class="panel"><div class="panel-head"><div><h3>Task packages</h3><p>Schema version and verification state</p></div></div>
-        <div class="table-wrap"><table class="data-table"><thead><tr><th>Package</th><th>Schema</th><th>Lint</th><th>Execution</th><th>Reward</th><th>Logs</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Package</th><th>Schema</th><th>Lint</th><th>Execution</th><th>Reward</th><th>Targets</th><th>Logs</th></tr></thead><tbody>
           ${packages().length ? packages().map((pkg) => `<tr>
-            <td class="primary-cell mono">${esc(pkg.name)}</td><td class="mono">${esc(pkg.schema_version)}</td><td>${badge(pkg.lint_status || "not_run")}</td><td>${badge(pkg.execution_status || "not_run")}</td><td class="mono">${pkg.reward == null ? "null" : esc(pkg.reward)}</td><td class="muted small">${(pkg.logs || []).length ? esc((pkg.logs || []).join(", ")) : "none recorded"}</td>
-          </tr>`).join("") : `<tr><td colspan="6">${emptyState("No packages generated", "Generate a task package to populate this table.")}</td></tr>`}
+            <td class="primary-cell mono">${esc(pkg.name)}<div class="muted small mono">${esc((pkg.package_hash || "no package hash").slice(0, 16))}</div></td><td class="mono">${esc(pkg.schema_version)}</td><td>${badge(pkg.lint_status || "not_run")}</td><td>${badge(pkg.execution_status || "not_run")}</td><td class="mono">${pkg.reward == null ? "null" : esc(pkg.reward)}</td><td class="mono">${(pkg.verification_targets || []).length}</td><td class="muted small">${(pkg.logs || []).length ? esc((pkg.logs || []).join(", ")) : "none recorded"}</td>
+          </tr>`).join("") : `<tr><td colspan="7">${emptyState("No packages generated", "Generate a task package to populate this table.")}</td></tr>`}
         </tbody></table></div>
       </section>
       <div class="two-col">
@@ -655,25 +690,28 @@ function renderHarbor() {
     </div>`;
 }
 
-function reportJson() {
-  const report = reports()[0] || {
+function reportBody(record) {
+  return record?.body || record || {
     source: "pipeline",
     status: "not_generated",
     generated_at: null,
     note: "No report has been generated.",
   };
-  return JSON.stringify(report, null, 2);
+}
+
+function reportJson() {
+  return JSON.stringify(reportBody(reports()[0]), null, 2);
 }
 
 function renderReports() {
-  return `${pageHead("Reports", "Export the exact JSON record; no summary is rendered that the report does not contain.")}
+  return `${pageHead("Reports", "Export the exact stored report body; the API wrapper is not presented as evidence.")}
     <div class="two-col">
       <section class="panel"><div class="panel-head"><div><h3>Generated reports</h3><p>${reports().length} available</p></div></div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Status</th><th>Generated</th><th>Export</th></tr></thead><tbody>
-          ${reports().length ? reports().map((report) => `<tr><td class="primary-cell mono">${esc(report.task_id || "unknown")}</td><td>${badge(report.status || "not_generated")}</td><td class="mono">${esc(report.generated_at || "not generated")}</td><td><button class="btn btn-ghost" data-action="export" data-task-id="${esc(report.task_id)}">${icon("download")}Export JSON</button></td></tr>`).join("") : `<tr><td colspan="4">${emptyState("No reports", "Reports are written after validation completes.")}</td></tr>`}
+          ${reports().length ? reports().map((report) => `<tr><td class="primary-cell mono">${esc(report.task_id || "unknown")}</td><td>${badge(report.status || "not_generated")}</td><td class="mono">${esc(report.generated_at || "not generated")}</td><td><button class="btn btn-ghost" data-action="export" data-format="json" data-task-id="${esc(report.task_id)}">${icon("download")}JSON</button> <button class="btn btn-ghost" data-action="export" data-format="csv" data-task-id="${esc(report.task_id)}">${icon("download")}CSV</button></td></tr>`).join("") : `<tr><td colspan="4">${emptyState("No reports", "Reports are written after validation completes.")}</td></tr>`}
         </tbody></table></div>
       </section>
-      <section class="panel"><div class="panel-head"><div><h3>JSON preview</h3><p>Read-only view of selected report</p></div>${badge(state.data?.reports?.source || "not_run")}</div><pre class="code-block">${esc(reportJson())}</pre></section>
+      <section class="panel"><div class="panel-head"><div><h3>Report body preview</h3><p>Read-only view of the first stored report</p></div>${badge(state.data?.reports?.source || "not_run")}</div><pre class="code-block">${esc(reportJson())}</pre></section>
     </div>`;
 }
 
@@ -704,7 +742,7 @@ function render() {
       harbor: renderHarbor,
       reports: renderReports,
     };
-    main.innerHTML = views[state.route]();
+    main.innerHTML = endpointErrorBanner() + views[state.route]();
   }
 }
 
@@ -719,20 +757,44 @@ function setMessage(text, kind = "") {
   document.getElementById("status-text").textContent = text;
 }
 
-function downloadReport(taskId) {
+function demoReportCsv(report) {
+  const body = reportBody(report);
+  const rows = [["section", "field", "value"], ["report", "task_id", body.task_id], ["report", "status", body.status], ["report", "generated_at", body.generated_at]];
+  for (const [group, counts] of Object.entries(body.tests || {})) {
+    if (counts && typeof counts === "object") rows.push([`tests:${group}`, "total", counts.total ?? counts]);
+  }
+  for (const item of body.validation?.items || []) rows.push(["gate", item.id, item.status]);
+  return rows.map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\n") + "\n";
+}
+
+async function downloadReport(taskId, format = "json") {
   const report = reports().find((item) => item.task_id === taskId);
   if (!report) { setMessage("No report exists for this task", "error"); return; }
-  const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
   const prefix = window.CODEFORGE_DEMO ? "sample-" : "";
+  const filename = `${prefix}codeforge-${String(taskId || "report").replace(/[^a-zA-Z0-9_-]+/g, "_")}-report.${format}`;
+  let content;
+  let type;
+  if (window.CODEFORGE_DEMO) {
+    content = format === "csv" ? demoReportCsv(report) : JSON.stringify(reportBody(report), null, 2);
+    type = format === "csv" ? "text/csv" : "application/json";
+  } else {
+    const response = await fetch(`/api/reports/${encodeURIComponent(taskId)}/download?format=${encodeURIComponent(format)}`, { headers: { Accept: "*/*" } });
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => null);
+      throw new Error(errorBody?.error?.message || `${response.status} ${response.statusText}`);
+    }
+    content = await response.text();
+    type = response.headers.get("content-type") || (format === "csv" ? "text/csv" : "application/json");
+  }
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement("a");
   link.href = url;
-  link.download = `${prefix}codeforge-${String(taskId || "report").replace(/[^a-zA-Z0-9_-]+/g, "_")}-report.json`;
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
-  setMessage("Report exported as JSON", "ok");
+  setMessage(`Report exported as ${format.toUpperCase()}`, "ok");
 }
 
 async function handleAction(event) {
@@ -790,7 +852,11 @@ async function handleAction(event) {
       load();
       break;
     case "export":
-      downloadReport(target.dataset.taskId);
+      try {
+        await downloadReport(target.dataset.taskId, target.dataset.format || "json");
+      } catch (error) {
+        setMessage(`Report export failed: ${error.message}`, "error");
+      }
       break;
     case "copy":
       try {

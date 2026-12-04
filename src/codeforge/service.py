@@ -9,6 +9,7 @@ from .discovery import discover_candidates
 from .generation import build_task
 from .logging import get_logger
 from .models import RepositoryRecord
+from .quality import assess_tasks
 from .repository import RepositoryManager
 from .solutions import ReferenceNotFound, load_reference, prepare_reference
 from .state import StateStore
@@ -197,6 +198,7 @@ class TaskGenerationService:
             entry = self.manager.entry_for_id(repository_id)
             checkout = self.manager.checkout(entry)
             tasks = [build_task(checkout.path, item, record) for item in selected]
+            tasks = assess_tasks(tasks, checkout.path)
             self.store.update(lambda current: _replace_tasks(current, tasks))
 
         logger.info(

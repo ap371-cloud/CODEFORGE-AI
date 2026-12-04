@@ -1,10 +1,10 @@
 # Development Status
 
-Last updated: baseline-vs-reference execution and validation accuracy pass - 2026-12-05
+Last updated: extraction, strict baseline, quality, and Harbor integrity pass - 2026-12-05
 
 ## Current milestone
 
-All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. All 25 Harbor v0.25.0 packages were generated and linted successfully: 25 passed, 0 findings. Baseline-vs-reference execution now runs feature tests on both trees: 3 tasks executed, 10 reference rows passed, and 7 baseline rows captured. One task (`task_34e513b402`) is correctly failed by the reference-test gate because its extracted feature tests also pass on the baseline. Actual Harbor trial execution is still blocked because this Windows-only environment has no usable Docker daemon, so no trial run or reward is claimed and no task is marked fully validated.
+All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. All 25 original Harbor v0.25.0 packages were generated and linted successfully: 25 passed, 0 findings; one task was regenerated with target-scoped verifier scripts and passed lint again. Baseline-vs-reference execution now runs feature and negative tests on both trees: 3 tasks executed, 10 reference rows passed, and 7 baseline rows captured. Strict Gate 7 rejects `task_c4dd0cd968` and `task_34e513b402` because changed rows also pass on the baseline. Quality backfill assessed all 25 tasks: 9 strong, 12 weak, 4 rejected. Actual Harbor trial execution is still blocked because this Windows-only environment has no usable Docker daemon, so no trial run or reward is claimed and no task is marked fully validated.
 
 ## Modules
 
@@ -18,12 +18,13 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 | Repository manager | Complete | Catalog gate, clone, origin verification, detached baseline pin |
 | Repository analyzer | Complete | AST structure, source/test discovery, dependency metadata |
 | Feature discovery | Complete | History mining, structural checks, duplicate handling |
-| Task generator | Complete | Deterministic requirements and acceptance criteria from evidence diffs |
-| Reference solution + tests | Implemented, baseline-compared | Extracted patches, bounded local runner behind explicit opt-in, optional baseline feature run; Harbor reference trial runs in Docker when enabled |
-| Validation engine | Implemented | Evidence-backed eight-gate snapshot; baseline-vs-reference comparison required for gate 7; extracted-but-unrun test records remain not_run |
-| Harbor v0.25.0 integration | Implemented, lint-verified | 25/25 packages generated; 25/25 passed Harbor lint with 0 findings. Docker-backed trial execution is not run in this Windows-only environment |
-| Reporting | Implemented | Per-task JSON report persistence and exact JSON export from the frontend |
-| E2E / docs | Complete | Full test suite, live frontend verification, and pipeline docs reconciled |
+| Task generator | Complete | Deterministic requirements and added/modified test criteria from evidence diffs, linked to changed symbols |
+| Task quality | Complete | `quality.py` scores real diff symbols, test targets, evidence, diversity, duplicates; non-destructive CLI backfill |
+| Reference solution + tests | Implemented, baseline-compared | Extracted patches, context/docstring exclusion, class-qualified targets, bounded local runner, baseline feature/negative run |
+| Validation engine | Implemented | Evidence-backed eight-gate snapshot; every applicable feature/negative row must fail on baseline; regression-only plans rejected |
+| Harbor v0.25.0 integration | Implemented, lint-verified | Original 25/25 lint passed; regenerated target-scoped package passed with package hash. Docker-backed trial execution is not run |
+| Reporting | Implemented | Per-task JSON report persistence; exact JSON and flattened CSV export |
+| E2E / docs | Complete | Offline fixture E2E in CI, full test suite, live frontend verification, pipeline docs reconciled |
 
 ## Completed in Phase 1/2
 
@@ -100,6 +101,10 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 - Saved logs are exposed through `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference|baseline`, restricted to the generated-tasks directory.
 - `harbor.py` generates Harbor v0.25.0 task trees, runs version-gated lint when the CLI is available, and requires explicit opt-in plus Docker for execution. A zero CLI exit code alone is not treated as a successful trial.
 - Generated verifier configs use `environment_mode = "separate"`, and Dockerfiles install exact `pytest==9.0.2`.
+- Hardened extraction excludes context-only/docstring-only test edits, qualifies class targets, distinguishes standalone raises from mixed feature assertions, and records diagnostics.
+- Strict Gate 7 requires every applicable feature/negative row to fail on the unfixed baseline; partial and all-pass baselines now fail.
+- Harbor verifier scripts run only extracted targets, fail closed on an empty target list, and records bind `package_hash`, `combined_patch_sha256`, and `verification_targets`.
+- `quality.py` and `python -m codeforge.main quality` add non-destructive quality/evidence/diversity/duplicate assessment.
 - Real package run: 25/25 packages generated under `generated_tasks/<task_id>/harbor_task`; Harbor CLI `0.25.0` lint passed all 25 with 0 findings.
 - `docs/HARBOR.md` documents the package layout, separate-verifier decision, pinned pytest, lint evidence, and Docker execution gates.
 - `reporting.py` persists per-task JSON reports and supports exact JSON download.
@@ -125,7 +130,13 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 
 ## Latest successful verification
 
-- `python -m pytest -q` -> 73 passed, 1 third-party deprecation warning.
+- `python -m pytest -q` -> 81 passed, 1 third-party deprecation warning.
+- `python -m pytest tests/integration/test_fixture_pipeline.py -q` -> 1 passed; offline build/extract/execute/validate/report, 7 gates passed and Harbor gate `not_run`.
+- `python -m compileall -q src tests` and `node --check frontend/assets/app.js` -> passed.
+- `python -m codeforge.main quality` -> 25 assessed: 9 strong, 12 weak, 4 rejected.
+- `python -m codeforge.main validate` -> `task_f67c2bb6c2` Gate 7 passed; `task_c4dd0cd968` and `task_34e513b402` Gate 7 failed; all three overall `not_run`/`failed` because the Harbor trial is absent.
+- `python -m codeforge.main harbor-package task_f67c2bb6c2` + `harbor-lint` -> target-scoped package, `package_hash` recorded, lint passed with 0 findings.
+- Live API smoke on port 8767 -> `/api/health` `ok`, 25 tasks, 3 reports, 25 Harbor packages, JSON and CSV downloads 200, root 200; `task_f67c2bb6c2` Gate 7 `passed` and overall report `not_run`.
 - `python -m codeforge.main sync click` → pinned SHA above, real directory and module counts.
 - `python -m codeforge.main discover click --limit 25` → 529 commits scanned, 25 accepted, 1 duplicate; skip breakdown recorded in `docs/DISCOVERY.md`.
 - `python -m codeforge.main generate click` → 25 tasks, all `generated`; 15 use the hunk-owner fallback where the diff changes no definition.

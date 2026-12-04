@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .repository import run_git
+from .solutions import extract_changed_tests
 
 HUNK_CONTEXT = re.compile(r"^@@ [^@]* @@ ?(.*)$")
 DEFINITION = re.compile(r"^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(")
@@ -34,10 +35,14 @@ def build_task(
     test_files = list(candidate.get("evidence", {}).get("test_files") or [])
 
     source_changes = _file_changes(_patch(repository_path, base, evidence, source_files), tests=False)
-    test_changes = _file_changes(_patch(repository_path, base, evidence, test_files), tests=True)
+    tests_patch = _patch(repository_path, base, evidence, test_files)
+    test_changes = _file_changes(tests_patch, tests=True)
+    test_plan = extract_changed_tests(
+        repository_path, base, evidence, tests_patch, test_files, source_files
+    )
 
     requirements = _requirements(candidate, source_changes, source_files)
-    acceptance = _acceptance(test_changes, test_files)
+    acceptance = _acceptance(test_changes, test_files, test_plan)
     constraints = _constraints()
     context = _technical_context(candidate, repository, source_files, test_files)
     title = candidate["title"]
@@ -162,12 +167,27 @@ def _requirements(candidate: dict, source_changes: list[FileChanges], source_fil
     return requirements
 
 
-def _acceptance(test_changes: list[FileChanges], test_files: list[str]) -> list[str]:
+def _acceptance(
+    test_changes: list[FileChanges],
+    test_files: list[str],
+    test_plan: dict,
+) -> list[str]:
     criteria: list[str] = []
+    changed_rows = [
+        row
+        for group in ("feature", "negative")
+        for row in test_plan.get(group, [])
+    ]
+    for row in changed_rows:
+        class_name = row.get("class_name")
+        qualified = f"{row['file']}::{class_name}::{row['name']}" if class_name else f"{row['file']}::{row['name']}"
+        criteria.append(f"`{qualified}` passes on the completed change.")
+    if changed_rows:
+        criteria.append(
+            "Every changed feature/negative test fails on the unfixed baseline before the production change."
+        )
     for changes in test_changes:
-        for name in changes.added_tests:
-            criteria.append(f"`{changes.path}::{name}` passes.")
-        if not changes.added_tests and changes.path in test_files:
+        if not changes.added_tests and changes.path in test_files and not changed_rows:
             criteria.append(f"All tests in `{changes.path}` pass.")
     for path in test_files:
         if not any(changes.path == path for changes in test_changes):

@@ -75,7 +75,9 @@ def test_task_is_grounded_in_the_evidence_diff(tmp_path: Path) -> None:
     assert task["changed_files"] == ["src/pkg/core.py"]
     assert task["test_files"] == ["tests/test_core.py"]
     assert any("farewell" in item for item in task["requirements"])
-    assert "`tests/test_core.py::test_farewell` passes." in task["acceptance_criteria"]
+    assert "`tests/test_core.py::test_farewell` passes on the completed change." in task["acceptance_criteria"]
+    assert "`tests/test_core.py::test_greet` passes on the completed change." in task["acceptance_criteria"]
+    assert "Every changed feature/negative test fails on the unfixed baseline before the production change." in task["acceptance_criteria"]
     assert "The existing test suite passes with no regressions." in task["acceptance_criteria"]
     assert "Only production code may be modified." in task["constraints"]
 

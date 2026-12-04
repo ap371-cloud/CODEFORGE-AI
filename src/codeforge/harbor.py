@@ -122,7 +122,8 @@ class HarborService:
         }
 
     def generate(self, task_id: str) -> dict:
-        task, entry, repository_path, solution_patch, tests_patch = self._context(task_id)
+        task, entry, repository_path, solution_patch, tests_patch, tests = self._context(task_id)
+        targets = _verification_targets(tests)
         package_root = self.settings.path("generated_tasks_dir") / task_id
         package_path = package_root / "harbor_task"
         package_root.mkdir(parents=True, exist_ok=True)
@@ -171,6 +172,16 @@ class HarborService:
                 encoding="utf-8",
                 newline="\n",
             )
+            target_args = " ".join(shlex.quote(target) for target in targets)
+            run_tests = (
+                "if python -m pytest -q --disable-warnings "
+                + target_args
+                + "; then\n"
+                "    echo 1 > /logs/verifier/reward.txt\n"
+                "  fi\n"
+                if targets
+                else "echo 'No extracted feature, negative, or regression targets were recorded.' >&2\n"
+            )
             verify = temporary / "tests" / "test.sh"
             verify.write_text(
                 "#!/bin/sh\n"
@@ -179,10 +190,9 @@ class HarborService:
                 "echo 0 > /logs/verifier/reward.txt\n"
                 "cd /workspace/repo\n"
                 "if python -m pip install --no-cache-dir -e .; then\n"
-                "  if python -m pytest -q; then\n"
-                "    echo 1 > /logs/verifier/reward.txt\n"
-                "  fi\n"
-                "fi\n"
+                "  "
+                + run_tests
+                + "fi\n"
                 "exit 0\n",
                 encoding="utf-8",
                 newline="\n",
@@ -226,6 +236,9 @@ class HarborService:
             "name": f"codeforge/{task_id}",
             "schema_version": self.settings.harbor.package_schema_version,
             "package_path": str(package_path.resolve()),
+            "package_hash": _directory_digest(package_path),
+            "combined_patch_sha256": digest,
+            "verification_targets": targets,
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "lint_status": "not_run",
             "lint_findings": [],
@@ -426,7 +439,7 @@ class HarborService:
             raise HarborReferenceMissing("Reference solution and tests patch files must exist under this task's artifact directory.")
         if solution_patch.stat().st_size == 0 or tests_patch.stat().st_size == 0:
             raise HarborReferenceMissing("Both the solution patch and test patch must contain evidence.")
-        return task, entry, repository_path, solution_patch, tests_patch
+        return task, entry, repository_path, solution_patch, tests_patch, state["tests"].get(task_id, {})
 
     @staticmethod
     def _artifact_path(value, root: Path) -> Path | None:
@@ -524,6 +537,11 @@ class HarborService:
             raise HarborPackageMissing("Stored Harbor package path is invalid or missing.") from None
         if not (package / "task.toml").is_file():
             raise HarborPackageMissing("Stored Harbor package is missing task.toml.")
+        expected = record.get("package_hash")
+        if expected and _directory_digest(package) != expected:
+            raise HarborPackageError(
+                "Stored Harbor package changed after generation; regenerate it before lint or execution."
+            )
         return package
 
     def _save_package(self, record: dict) -> None:
@@ -593,6 +611,59 @@ class HarborService:
             "failures": failures,
         }
         return status, reward, summary, detail
+
+
+def _verification_targets(tests: dict) -> list[str]:
+    targets: list[str] = []
+    for group in ("feature", "negative", "regression"):
+        for row in tests.get(group, []):
+            if not isinstance(row, dict):
+                continue
+            path = row.get("file")
+            if not _safe_target_path(path):
+                continue
+            if group == "regression":
+                target = path
+            else:
+                name = row.get("name")
+                if not isinstance(name, str) or not re.fullmatch(r"test_\w+", name):
+                    continue
+                class_name = row.get("class_name")
+                if class_name:
+                    if not isinstance(class_name, str):
+                        continue
+                    parts = class_name.split(".")
+                    if not all(re.fullmatch(r"[A-Za-z_]\w*", part) for part in parts):
+                        continue
+                    target = f"{path}::" + "::".join(parts) + f"::{name}"
+                else:
+                    target = f"{path}::{name}"
+            if target not in targets:
+                targets.append(target)
+    return targets
+
+
+def _safe_target_path(value: object) -> bool:
+    if not isinstance(value, str) or not value or "\\" in value:
+        return False
+    path = Path(value)
+    windows = __import__("pathlib").PureWindowsPath(value)
+    if path.is_absolute() or windows.is_absolute() or windows.drive:
+        return False
+    if any(part in {"", ".", ".."} for part in path.parts):
+        return False
+    return path.suffix == ".py"
+
+
+def _directory_digest(root: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(item for item in root.rglob("*") if item.is_file()):
+        relative = path.relative_to(root).as_posix().encode("utf-8")
+        digest.update(relative)
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 def _safe_test_files(values: object) -> list[str]:

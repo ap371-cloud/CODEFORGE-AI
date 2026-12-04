@@ -104,24 +104,60 @@ def build_validation(state: dict, task_id: str) -> dict:
     test_patch_gate = check_gate("test_patch", GATES[3][1], "tests_apply_at_base")
     reconstruction_gate = check_gate("evidence_reconstruction", GATES[4][1], "patched_tree_matches_evidence")
 
-    plan_ok = bool(execution_rows or any(tests.get(group) for group in ("feature", "regression", "negative")))
+    feature_rows = tests.get("feature", [])
+    negative_rows = tests.get("negative", [])
+    applicable_rows = [*feature_rows, *negative_rows]
+    tests_available = any(tests.get(group) for group in ("feature", "regression", "negative"))
+    plan_ok = bool(applicable_rows)
+    plan_status = "passed" if plan_ok else ("failed" if tests_available else "not_run")
+    plan_detail = (
+        f"{len(applicable_rows)} changed feature/negative test(s) and "
+        f"{len(tests.get('regression', []))} regression target(s) available"
+        if plan_ok
+        else "No changed feature or negative tests were extracted from the evidence diff"
+        if tests_available
+        else "No extracted test plan is available"
+    )
     plan_gate = result(
-        "test_plan", GATES[5][1],
-        "passed" if plan_ok else "not_run",
-        f"{len(execution_rows)} extracted test record(s) available" if plan_ok else "No extracted test plan is available",
-        {"feature": len(tests.get("feature", [])), "regression": len(tests.get("regression", [])), "negative": len(tests.get("negative", []))},
+        "test_plan", GATES[5][1], plan_status, plan_detail,
+        {
+            "feature": len(feature_rows),
+            "regression": len(tests.get("regression", [])),
+            "negative": len(negative_rows),
+            "diagnostics": tests.get("diagnostics", {}),
+        },
     )
 
     executed_statuses = [row.get("status") for row in execution_rows]
     counts = _status_counts(execution_rows)
     baseline_counts = _status_counts(baseline_rows)
-    baseline_required = bool(tests.get("feature")) and any(
+    baseline_by_id = {
+        row.get("id"): row
+        for row in baseline_rows
+        if row.get("id")
+    }
+    missing_baseline = [
+        row.get("id") or row.get("name", "unknown")
+        for row in applicable_rows
+        if row.get("id") not in baseline_by_id
+        or baseline_by_id[row.get("id")].get("status") in {None, "not_run", "skipped"}
+    ]
+    non_discriminating = [
+        row.get("id") or row.get("name", "unknown")
+        for row in applicable_rows
+        if row.get("id") in baseline_by_id
+        and baseline_by_id[row.get("id")].get("status") == "passed"
+    ]
+    baseline_required = bool(applicable_rows) and any(
         status not in {None, "not_run", "skipped"} for status in executed_statuses
     )
     execute_command = "python -m pytest -q <feature/regression/negative targets>"
 
     if not execution_rows or all(status in {None, "not_run", "skipped"} for status in executed_statuses):
         execution_status, execution_detail = "not_run", "Reference tests have not been executed"
+    elif not applicable_rows:
+        execution_status = "not_run"
+        execution_detail = "No changed feature or negative tests were extracted, so reference execution cannot validate behaviour"
     elif counts["infrastructure_error"] > 0:
         execution_status = "failed"
         execution_detail = f"{counts['passed']}/{len(execution_rows)} passed; {counts['infrastructure_error']} infrastructure error(s)"
@@ -143,14 +179,26 @@ def build_validation(state: dict, task_id: str) -> dict:
         elif baseline_counts["timeout"] > 0:
             execution_status = "failed"
             execution_detail = f"Baseline run had {baseline_counts['timeout']} timed out test(s)"
-        elif baseline_counts["failed"] == 0:
+        elif missing_baseline:
+            execution_status = "not_run"
+            execution_detail = (
+                "Baseline comparison is incomplete for: "
+                + ", ".join(missing_baseline[:5])
+                + ("..." if len(missing_baseline) > 5 else "")
+            )
+        elif non_discriminating:
             execution_status = "failed"
-            execution_detail = "Feature tests passed on the unfixed baseline, so they do not demonstrate the missing behaviour"
-        elif baseline_counts["failed"] > 0 and baseline_counts["not_run"] == 0 and baseline_counts["skipped"] == 0:
+            execution_detail = (
+                f"{len(non_discriminating)} changed test(s) passed on the unfixed baseline and do not "
+                "demonstrate the missing behaviour: "
+                + ", ".join(non_discriminating[:5])
+                + ("..." if len(non_discriminating) > 5 else "")
+            )
+        elif baseline_counts["failed"] == len(applicable_rows):
             execution_status = "passed"
             execution_detail = (
                 f"{counts['passed']}/{len(execution_rows)} reference test record(s) passed; "
-                f"{baseline_counts['failed']} feature test(s) failed on the baseline as expected"
+                f"all {len(applicable_rows)} changed feature/negative test(s) failed on the baseline as expected"
             )
         else:
             execution_status = "not_run"
@@ -165,6 +213,9 @@ def build_validation(state: dict, task_id: str) -> dict:
             "reference": counts,
             "baseline": baseline_counts,
             "baseline_required": baseline_required,
+            "applicable_tests": len(applicable_rows),
+            "missing_baseline": missing_baseline,
+            "non_discriminating": non_discriminating,
             "command": execute_command,
             "logs": [
                 row.get("log_path")
@@ -184,12 +235,20 @@ def build_validation(state: dict, task_id: str) -> dict:
     lint_status = (package or {}).get("lint_status", "not_run")
     trial_status = (package or {}).get("execution_status", "not_run")
     reward = (package or {}).get("reward")
-    if package and lint_status == "passed" and trial_status == "passed":
+    reward_ok = (
+        isinstance(reward, (int, float))
+        and not isinstance(reward, bool)
+        and reward >= 1.0
+    )
+    if package and lint_status == "passed" and trial_status == "passed" and reward_ok:
         harbor_status = "passed"
         harbor_detail = f"Harbor lint passed and the reference trial completed with reward {reward}"
     elif package and (lint_status == "failed" or trial_status == "failed"):
         harbor_status = "failed"
         harbor_detail = f"Harbor lint={lint_status}, trial={trial_status}"
+    elif package and lint_status == "passed" and trial_status == "passed":
+        harbor_status = "failed"
+        harbor_detail = f"Harbor trial completed but reward {reward!r} is below the required 1.0"
     elif package and lint_status == "passed":
         harbor_status = "not_run"
         harbor_detail = "Harbor lint passed, but no completed trial with a verifier reward is recorded"
@@ -198,7 +257,12 @@ def build_validation(state: dict, task_id: str) -> dict:
         harbor_detail = "Harbor package lint and execution evidence is unavailable"
     harbor_gate = result(
         "harbor_validation", GATES[7][1], harbor_status, harbor_detail,
-        {"lint_status": lint_status, "execution_status": trial_status, "reward": reward},
+        {
+            "lint_status": lint_status,
+            "execution_status": trial_status,
+            "reward": reward,
+            "reward_required": 1.0,
+        },
     )
 
     items = [

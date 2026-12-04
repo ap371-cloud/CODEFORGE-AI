@@ -33,6 +33,7 @@ def execute_reference_tests(
     max_tests: int = 200,
     log_max_bytes: int = 200_000,
     capture_baseline: bool = False,
+    max_infra_retries: int = 1,
 ) -> dict:
     """Run extracted reference tests in a disposable git worktree.
 
@@ -59,8 +60,8 @@ def execute_reference_tests(
         raise TestExecutionUnavailable(
             f"Task has {len(planned)} extracted tests; configured max_tests is {max_tests}"
         )
-    if min(timeout_sec, max_total_duration_sec, max_tests, log_max_bytes) <= 0:
-        raise TestExecutionUnavailable("Execution limits must all be positive")
+    if min(timeout_sec, max_total_duration_sec, max_tests, log_max_bytes) <= 0 or max_infra_retries < 0:
+        raise TestExecutionUnavailable("Execution limits must be positive and retries cannot be negative")
 
     log_dir = artifacts_root / task_id / "execution"
     log_dir.mkdir(parents=True, exist_ok=True)
@@ -69,6 +70,12 @@ def execute_reference_tests(
 
     results: dict[str, list[dict]] = {"feature": [], "regression": [], "negative": []}
     baseline_results: list[dict] = []
+    baseline_feature_results: list[dict] = []
+    baseline_plan = [
+        (group, item)
+        for group in ("feature", "negative")
+        for item in test_plan.get(group, [])
+    ]
     started = datetime.now(timezone.utc)
     budget_started = time.monotonic()
     try:
@@ -79,54 +86,56 @@ def execute_reference_tests(
             if remaining_seconds <= 0:
                 return _result(item, "not_run", 0, f"Total test execution budget of {max_total_duration_sec} seconds was exhausted", None)
             test_timeout = min(float(timeout_sec), remaining_seconds)
-            test_file = _safe_repo_path(item.get("file", ""))
-            if not test_file:
-                return _result(item, "failed", 0, "Test record has no safe repository-relative file path", None)
-            name = item.get("name", "")
-            if group == "regression":
-                target = test_file
-            else:
-                if not isinstance(name, str) or not name.startswith("test_"):
-                    return _result(item, "failed", 0, "Invalid extracted test function name", None)
-                target = f"{test_file}::{name}"
+            target = _pytest_target(item, group)
+            if target is None:
+                return _result(item, "failed", 0, "Test record has no safe file, class, or function target", None)
             command = [sys.executable, "-m", "pytest", "-q", target]
             env = _test_environment(worktree)
-            before = time.monotonic()
-            try:
-                proc = subprocess.run(
-                    command,
-                    cwd=worktree,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=test_timeout,
-                    env=env,
-                    check=False,
-                )
-                duration_ms = int((time.monotonic() - before) * 1000)
-                output = (proc.stdout or "") + (proc.stderr or "")
-                status = "passed" if proc.returncode == 0 else "failed"
-                exit_code = proc.returncode
-                failure = None if proc.returncode == 0 else f"pytest exited with code {proc.returncode}"
-            except subprocess.TimeoutExpired as exc:
-                duration_ms = int((time.monotonic() - before) * 1000)
-                output = _timeout_output(exc)
-                status, exit_code = "timeout", None
-                failure = f"Test timed out after {test_timeout:.1f} seconds"
-            except OSError as exc:
-                duration_ms = int((time.monotonic() - before) * 1000)
-                output = str(exc)
-                status, exit_code = "infrastructure_error", None
-                failure = f"Could not start pytest: {exc}"
-            log_path = log_dir / f"{prefix}{index:03d}-{group}-{_slug(name or test_file)}.log"
+            name = item.get("name", "")
+            attempts = 0
+            while True:
+                attempts += 1
+                before = time.monotonic()
+                try:
+                    proc = subprocess.run(
+                        command,
+                        cwd=worktree,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        timeout=test_timeout,
+                        env=env,
+                        check=False,
+                    )
+                    duration_ms = int((time.monotonic() - before) * 1000)
+                    output = (proc.stdout or "") + (proc.stderr or "")
+                    status, failure = _pytest_outcome(proc.returncode, output)
+                    exit_code = proc.returncode
+                except subprocess.TimeoutExpired as exc:
+                    duration_ms = int((time.monotonic() - before) * 1000)
+                    output = _timeout_output(exc)
+                    status, exit_code = "timeout", None
+                    failure = f"Test timed out after {test_timeout:.1f} seconds"
+                except OSError as exc:
+                    duration_ms = int((time.monotonic() - before) * 1000)
+                    output = str(exc)
+                    status, exit_code = "infrastructure_error", None
+                    failure = f"Could not start pytest: {exc}"
+                if status != "infrastructure_error" or attempts > max_infra_retries:
+                    break
+                output += f"\nRetrying after infrastructure error (attempt {attempts + 1}).\n"
+            log_path = log_dir / f"{prefix}{index:03d}-{group}-{_slug(name or target)}.log"
             log_path.write_text(_truncate_log(output, log_max_bytes), encoding="utf-8")
-            return _result(item, status, duration_ms, failure, exit_code, str(log_path))
+            return _result(item, status, duration_ms, failure, exit_code, str(log_path), attempts)
 
         if capture_baseline and _has_patch_content(tests_patch):
             run_git(["apply", "--whitespace=nowarn", str(tests_patch)], worktree)
-            for index, item in enumerate(test_plan.get("feature", []), start=1):
-                baseline_results.append(run_one(index, "feature", item, "baseline-"))
+            for index, (group, item) in enumerate(baseline_plan, start=1):
+                row = run_one(index, group, item, f"baseline-{group}-")
+                baseline_results.append(row)
+                if group == "feature":
+                    baseline_feature_results.append(row)
             # apply solution on top for reference phase
             run_git(["apply", "--whitespace=nowarn", str(solution_patch)], worktree)
         else:
@@ -149,6 +158,10 @@ def execute_reference_tests(
 
     flat = [item for group in results.values() for item in group]
     counts = {status: sum(item["status"] == status for item in flat) for status in ("passed", "failed", "timeout", "infrastructure_error", "not_run", "skipped")}
+    baseline_counts = {
+        status: sum(item["status"] == status for item in baseline_results)
+        for status in ("passed", "failed", "timeout", "infrastructure_error", "not_run", "skipped")
+    }
     finished = datetime.now(timezone.utc)
     if counts["infrastructure_error"] > 0:
         overall = "infrastructure_error"
@@ -160,15 +173,33 @@ def execute_reference_tests(
         overall = "passed"
     else:
         overall = "failed" if flat else "not_run"
+
+    if not baseline_plan or not baseline_results:
+        baseline_overall = "not_run"
+    elif baseline_counts["infrastructure_error"] > 0:
+        baseline_overall = "infrastructure_error"
+    elif baseline_counts["timeout"] > 0:
+        baseline_overall = "timeout"
+    elif baseline_counts["passed"] > 0:
+        baseline_overall = "failed"
+    elif baseline_counts["failed"] == len(baseline_plan):
+        baseline_overall = "passed"
+    else:
+        baseline_overall = "not_run"
+
     return {
         "task_id": task_id,
         "status": overall,
+        "reference_status": overall,
+        "baseline_status": baseline_overall,
         "execution_mode": "local_process",
         "security_note": "Tests ran as local subprocesses; this is not a security sandbox.",
         "started_at": started.isoformat(),
         "finished_at": finished.isoformat(),
         "summary": {"total": len(flat), **counts},
-        "baseline_feature": baseline_results,
+        "baseline": baseline_results,
+        "baseline_feature": baseline_feature_results,
+        "baseline_summary": {"total": len(baseline_results), **baseline_counts},
         "tests": results,
         "validation": [{
             "id": "reference_test_execution",
@@ -227,7 +258,47 @@ def _test_environment(worktree: Path) -> dict[str, str]:
     return env
 
 
-def _result(item: dict, status: str, duration_ms: int, failure: str | None, exit_code: int | None, log_path: str | None = None) -> dict:
+def _pytest_target(item: dict, group: str) -> str | None:
+    test_file = _safe_repo_path(item.get("file", ""))
+    if not test_file:
+        return None
+    if group == "regression":
+        return test_file
+    name = item.get("name", "")
+    if not isinstance(name, str) or not re.fullmatch(r"test_\w+", name):
+        return None
+    class_name = item.get("class_name")
+    if class_name:
+        if not isinstance(class_name, str):
+            return None
+        parts = class_name.split(".")
+        if not all(re.fullmatch(r"[A-Za-z_]\w*", part) for part in parts):
+            return None
+        return f"{test_file}::" + "::".join(parts) + f"::{name}"
+    return f"{test_file}::{name}"
+
+
+def _pytest_outcome(returncode: int, output: str) -> tuple[str, str | None]:
+    if returncode == 0:
+        return "passed", None
+    if returncode == 5:
+        return "failed", "pytest collected no tests for the extracted target"
+    if returncode in {2, 3, 4}:
+        return "infrastructure_error", f"pytest could not run the test target (exit code {returncode})"
+    if returncode == 1:
+        return "failed", "pytest reported an assertion or collection failure (exit code 1)"
+    return "failed", f"pytest exited with code {returncode}"
+
+
+def _result(
+    item: dict,
+    status: str,
+    duration_ms: int,
+    failure: str | None,
+    exit_code: int | None,
+    log_path: str | None = None,
+    attempts: int = 1,
+) -> dict:
     return {
         **item,
         "status": status,
@@ -235,6 +306,7 @@ def _result(item: dict, status: str, duration_ms: int, failure: str | None, exit
         "exit_code": exit_code,
         "failure_reason": failure,
         "log_path": log_path,
+        "attempts": attempts,
         "executed_at": datetime.now(timezone.utc).isoformat(),
     }
 

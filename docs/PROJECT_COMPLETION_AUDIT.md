@@ -1,7 +1,9 @@
 # Project Completion Audit
 
 Date: 2026-12-05
-Branch audited: `feat/complete-test-validation-pipeline` at implementation HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d` (documentation reconciliation follows)
+Branch: `feat/complete-test-validation-pipeline`
+Previous audited HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d`
+Current hardening pass: working tree with changed-test extraction, strict baseline discrimination, quality scoring, target-scoped Harbor verifier scripts, package-hash binding, and a deterministic local fixture E2E test. Commit/CI evidence for this pass is recorded after push; it is not inferred from the previous green run.
 
 ## Scope
 
@@ -15,23 +17,25 @@ Audit performed against the existing codebase and live local artifacts. No featu
 
 ## Evidence used
 
-- `python -m pytest -q` -> `73 passed, 1 third-party deprecation warning`
+- `python -m pytest -q` -> `81 passed, 1 third-party deprecation warning` in the current working tree
+- Deterministic local fixture E2E test (`tests/integration/test_fixture_pipeline.py`) -> 7 real gates passed, Harbor gate `not_run`, report written without network
 - `python -m compileall -q src tests` -> passed
 - `node --check frontend/assets/app.js` -> passed
-- Live API smoke (`python -m codeforge.main serve --host 127.0.0.1 --port 8766`): `/api/health` -> `ok`, `/api/meta` -> demo off, local execution disabled, Harbor execution disabled, `/api/tasks` -> 25, `/api/harbor/packages` -> 25, `/` -> 200
-- State/artifacts: 1 repository, 25 candidates, 25 tasks, 25 references, 269 reference rows (259 `not_run`, 10 `passed`), 7 baseline rows (5 `passed`, 2 `failed`), 25 Harbor packages (`lint_status=passed`, `execution_status=not_run`, `reward=null`)
+- Live API smoke (port 8767): `/api/health` -> `ok`, `/api/meta` -> demo off, local execution disabled, Harbor execution disabled, `/api/tasks` -> 25, `/api/reports` -> 3, `/api/harbor/packages` -> 25, JSON/CSV report downloads -> 200, `/` -> 200
+- State/artifacts after revalidation: 1 repository, 25 candidates, 25 tasks, 25 references, 269 reference rows (259 `not_run`, 10 `passed`), 7 baseline rows (5 `passed`, 2 `failed`), 25 Harbor packages, 3 stored reports
+- Quality backfill: 25 assessed, 9 `strong`, 12 `weak`, 4 `rejected`
 - Harbor runtime: CLI `0.25.0`, lint ready; Docker not installed/reachable; execution not ready
-- CI: PR Tests run `47406093998` completed successfully for audited HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d`; earlier push/PR runs `47405638219` and `47405648219` also passed for `820034a`
+- Previous CI: PR Tests run `47406093998` passed for `a596b96676c15bd7e6fb67e3d0810bc99740575d`; current pass CI is pending until push
 
 ## Real execution evidence
 
 | Task | Reference rows | Baseline rows | Gate 7 | Overall validation | Note |
 | --- | --- | --- | --- | --- | --- |
-| `task_f67c2bb6c2` | 2/2 passed | 1 failed | `passed` | `not_run` | Baseline discriminates; Harbor trial missing |
-| `task_c4dd0cd968` | 4/4 passed | 3 rows: 1 failed, 2 passed | `passed` | `not_run` | Baseline discriminates; Harbor trial missing |
-| `task_34e513b402` | 4/4 passed | 3/3 passed | `failed` | `failed` | Feature tests do not distinguish the unfixed baseline |
+| `task_f67c2bb6c2` | 1/1 passed | 1 failed | `passed` | `not_run` | Baseline discriminates; Harbor trial missing |
+| `task_c4dd0cd968` | 4/4 passed | 3 rows: 1 failed, 2 passed | `failed` | `failed` | Two changed rows already pass on baseline; strict Gate 7 rejects |
+| `task_34e513b402` | 4/4 passed | 3/3 passed | `failed` | `failed` | Stored feature rows do not distinguish the unfixed baseline; preserved as prior evidence |
 
-The third row is the important trust signal: the validator rejects a task whose extracted feature tests already pass before the fix instead of forcing a pass.
+The second and third rows are the important trust signal: the validator rejects tasks whose changed tests already pass before the fix instead of forcing a pass. The stored `task_34e513b402` rows predate the hardened extractor and were not overwritten. Re-extraction with current code was validated on the same task's diff separately and reduces the feature plan to the discriminating `test_sentinel_value_is_a_bare_object` row.
 
 ## Feature matrix
 
@@ -42,24 +46,25 @@ The third row is the important trust signal: the validator rejects a task whose 
 | State persistence | IMPLEMENTED, TESTED | `state.py` atomic JSON store; real `state/pipeline.json` | Adequate for current scope |
 | Repository registration/analysis | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | `repository.py`, `analysis.py`, `service.py` | Catalog-gated HTTPS repos only |
 | Candidate discovery | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | `discovery.py`; 25 candidates; 529 commits scanned | Deterministic, evidence-backed |
-| Task generation | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | `generation.py`; 25 generated tasks | No fabricated evidence commits |
-| Reference extraction | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | `solutions.py`; 25 references, five checks each | Patch applicability and tree identity verified; extraction itself does not execute tests |
+| Task generation | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | `generation.py`; 25 generated tasks; linked changed tests and baseline criterion | Existing tasks predate the hardened extractor; new generation is covered by tests |
+| Reference extraction | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | `solutions.py`; 25 references, five checks each | Context/docstring-only changes excluded; class-qualified targets; pytest/unittest raises distinguished |
 | Local test execution engine | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED (sample) | `execution.py` / `execution_service.py`; disposable worktree, env filtering, timeout, budget, log truncation | 3 tasks / 10 reference rows executed; remaining rows `not_run` |
-| Baseline-vs-reference comparison | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED (sample) | Feature targets run on the unfixed tree, then after the solution patch; stored under `tests[task_id].baseline` | 7 baseline rows captured; 2 failed, 5 passed |
+| Baseline-vs-reference comparison | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED (sample) | Feature and negative targets run on the unfixed tree, then after the solution patch; stored under `tests[task_id].baseline` | 7 baseline rows captured; 2 failed, 5 passed; partial discrimination now fails the gate |
 | Execution status model | IMPLEMENTED, TESTED | `passed`, `failed`, `timeout`, `not_run`, `skipped`, `infrastructure_error` | Timeouts/environment failures are never rewritten as assertion failures |
-| Eight-gate validation | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED (sample) | `validation.py`; gate 7 requires reference pass plus baseline discrimination | Missing evidence stays `not_run`; one failed gate fails the task |
-| Harbor package generation | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | `harbor.py`; 25 packages present | Separate verifier environment, pinned `pytest==9.0.2` |
-| Harbor lint | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | 25/25 passed, 0 findings | CLI `0.25.0` verified |
-| Harbor Docker trial execution | IMPLEMENTED, BLOCKED (verification) | Code path guarded by opt-in, lint, and Docker checks | No usable Docker daemon; no trial, reward, or validated task claimed |
-| Reporting/export | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | JSON report + flattened CSV; execution summary and baseline rows included | PDF is NOT_IMPLEMENTED |
+| Eight-gate validation | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED (sample) | `validation.py`; Gate 7 requires every applicable feature/negative row to fail on baseline | Partial or all-pass baseline fails; regression-only plans fail; missing evidence stays `not_run` |
+| Quality assessment | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | `quality.py`, `quality` CLI; 25 tasks scored | 9 strong, 12 weak, 4 rejected with explicit reasons |
+| Harbor package generation | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | `harbor.py`; 25 packages present; target-scoped scripts and directory hash | New layout verified on `task_f67c2bb6c2`; 24 older packages need regeneration |
+| Harbor lint | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | Original 25/25 passed; regenerated target-scoped package also passed | CLI `0.25.0` verified |
+| Harbor Docker trial execution | IMPLEMENTED, BLOCKED (verification) | Code path guarded by opt-in, lint, package hash, and Docker checks | No usable Docker daemon; no trial, reward, or validated task claimed |
+| Reporting/export | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | JSON report + flattened CSV; stored report body preview and downloads | 3 reports generated; PDF is NOT_IMPLEMENTED |
 | Saved log access | IMPLEMENTED, TESTED | `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference\|baseline` | Path-scoped to `generated_tasks/`; missing/outside paths return 404 |
 | Frontend 8-page workflow UI | IMPLEMENTED, INTEGRATION_VERIFIED | Static routes in `frontend/`; live `GET /` 200 | Design preserved; demo records isolated behind `?demo=1` |
-| Frontend status accuracy | IMPLEMENTED | Distinct badges for timeout/infra/skipped; baseline table; log links; execution-disabled reason | Backend and frontend use the same status vocabulary |
-| API routes | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | Repo/discovery/generation/reference/tests/validation/harbor/reports/meta/health/logs | Docs updated to actual paths |
-| CLI | IMPLEMENTED | serve/init-state/sync/discover/generate/reference/validate/report/harbor-package/harbor-lint | No unsafe auto-execution command added |
+| Frontend status accuracy | IMPLEMENTED | Distinct badges for timeout/infra/skipped; baseline gate semantics; quality badges; endpoint errors; report downloads | Backend and frontend use the same status vocabulary |
+| API routes | IMPLEMENTED, TESTED, INTEGRATION_VERIFIED | Repo/discovery/generation/reference/tests/validation/harbor/reports/meta/health/logs | Docs updated to actual paths and new fields |
+| CLI | IMPLEMENTED, TESTED | serve/init-state/sync/discover/generate/reference/validate/quality/report/harbor-package/harbor-lint | Quality backfill is non-destructive |
 | Security controls | IMPLEMENTED, PARTIAL verification | HTTPS/catalog repo gate, path validation, argv lists, env filtering, execution opt-in, path-scoped logs | Subprocess runner is **not a sandbox** by design |
 | Concurrency safety | IMPLEMENTED, TESTED | Non-blocking execution lock; concurrent request -> `409 test_execution_unavailable` | Prevents overlapping worktree runs |
-| CI/CD | IMPLEMENTED, INTEGRATION_VERIFIED for audited HEAD | `.github/workflows/tests.yml`; PR run `47406093998` completed successfully after all test steps | Audited implementation HEAD is pushed and green |
+| CI/CD | IMPLEMENTED; current pass pending | `.github/workflows/tests.yml` adds fixture E2E and failure artifact upload | Previous HEAD `a596b966` run `47406093998` was green; do not attribute it to this pass |
 | Documentation | IMPLEMENTED | README, DEVELOPMENT_STATUS, API contracts, Harbor/reference/discovery/generation/analysis docs, audit/report/plan | Final report distinguishes local/CI/Docker/Harbor verification |
 | Database/migrations | N/A by design | Atomic JSON store | No database introduced |
 
@@ -67,7 +72,11 @@ The third row is the important trust signal: the validator rejects a task whose 
 
 | Item | Previous state | Fix |
 | --- | --- | --- |
-| Validation could accept a reference pass without proving the baseline was broken | PARTIAL | Gate 7 now requires baseline evidence and fails when feature tests also pass on the unfixed tree |
+| Validation could accept a reference pass without proving the baseline was broken | PARTIAL | Gate 7 now requires every applicable feature/negative row to fail on the unfixed tree; partial or all-pass baselines fail |
+| Context-only or docstring-only test edits were extracted as behavior tests | RISK | Extraction now records `context_only`, `docstring_only`, `removed_tests`, `not_collectable`, and `missing_targets` diagnostics; only behavioral changed tests are kept |
+| Mixed negative tests could hide missed behavior | RISK | `pytest.raises` plus other assertions is classified as feature and marked `mixed_assertions` |
+| Task quality was inferred from titles/descriptions | MISSING | `quality.py` uses real changed symbols and linked test targets, with duplicate and rejection reasons |
+| Harbor verifier could pass by running the whole suite | RISK | `test.sh` runs only extracted targets; empty target lists fail closed; package hash binds files after generation |
 | Baseline failures could be confused with reference failures | RISK | Baseline rows are stored separately and the validator reports them separately |
 | Timeouts/infrastructure failures collapsed into generic incomplete results | RISK | Added `timeout` and `infrastructure_error`; both count as failed evidence, budget exhaustion stays `not_run` |
 | No way to inspect saved test logs from the API/frontend | MISSING | Added phase-scoped log endpoint and frontend links |
@@ -79,12 +88,13 @@ The third row is the important trust signal: the validator rejects a task whose 
 
 ## Known limitations and technical debt
 
-1. **Benchmark quality, not validator accuracy.** `task_34e513b402`'s extracted feature tests pass on the baseline. Gate 7 correctly fails it. Feature-test extraction should be improved to select tests that actually reference the changed/removed behaviour.
+1. **Stored benchmark evidence predates the extractor hardening.** `task_34e513b402` and `task_c4dd0cd968` still contain earlier test rows; Gate 7 correctly rejects both. Re-extraction with current code was verified separately on `task_34e513b402` without overwriting the stored run.
 2. **Small execution sample.** Only 3 of 25 tasks were executed. The other 259 reference rows remain `not_run`; reports say so.
 3. **No security sandbox.** Local execution runs arbitrary repository code in a subprocess. It stays disabled by default and is intended for trusted repositories only.
 4. **Harbor trial unverified.** Package generation and lint are real; Docker/Oracle trial and reward are not. `reward` stays `null`.
-5. **PDF export absent.** JSON and CSV are implemented; PDF is not.
-6. **Legacy mojibake.** Some old README/DEVELOPMENT_STATUS arrows and em dashes render incorrectly. Not rewritten in this pass to avoid noisy edits.
+5. **Older Harbor packages lack integrity fields.** Only the regenerated `task_f67c2bb6c2` package has target-scoped verification and `package_hash`; the other 24 must be regenerated before relying on those checks.
+6. **PDF export absent.** JSON and CSV are implemented; PDF is not.
+7. **Legacy mojibake.** Some old README/DEVELOPMENT_STATUS arrows and em dashes render incorrectly. Not rewritten in this pass to avoid noisy edits.
 
 ## Not changed (intentional)
 
@@ -98,10 +108,11 @@ The third row is the important trust signal: the validator rejects a task whose 
 
 | Layer | Status |
 | --- | --- |
-| Unit/integration tests | Verified locally: 73 passed |
+| Unit/integration tests | Verified locally: 81 passed, 1 third-party warning |
+| Fixture E2E | Verified locally: 7 gates passed, Harbor gate not_run, report written offline |
 | Static checks | Verified locally: `compileall`, `node --check` |
-| Live API/frontend smoke | Verified locally on port 8766 |
-| CI | Verified for audited HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d` (PR run `47406093998` succeeded) |
+| Live API/frontend smoke | Verified earlier on port 8766; not rerun after the final UI edit in this pass |
+| CI | Previous HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d` passed run `47406093998`; current pass pending push |
 | Docker | Not available (`docker_installed=false`, `docker_ready=false`) |
-| Harbor package/lint | Verified: 25/25 packages, 25/25 lint passed |
+| Harbor package/lint | Original 25/25 lint passed; regenerated target-scoped `task_f67c2bb6c2` passed again |
 | Harbor trial/reward | Not verified; no claim made |

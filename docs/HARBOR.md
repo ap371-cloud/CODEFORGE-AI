@@ -23,8 +23,12 @@ generated_tasks/<task_id>/harbor_task/
 - The environment clones the configured repository and detaches at the task baseline commit. No untrusted repository URL is accepted from the package.
 - `solution.patch` is the production half of the evidence diff; `tests.patch` is the test half.
 - `solve.sh` applies `solution.patch`, then `tests.patch`, inside the container.
-- `test.sh` runs the extracted pytest targets and writes the reward under `/logs/verifier/reward.txt`.
+- `test.sh` runs only the extracted feature, negative, and regression pytest targets. It never runs the whole repository suite as an Oracle substitute. If no targets were extracted, it fails closed with reward `0` and an explicit message.
 - `codeforge-manifest.json` records the task, repository, baseline/evidence commits, package status, and provenance for audit.
+
+## Package integrity
+
+The package record stores `package_hash` (SHA-256 over every file in `harbor_task/`), `combined_patch_sha256` (solution plus test patch bytes), and `verification_targets`. Lint and trial calls recompute the directory hash and refuse a package that changed after generation. Older records without these fields remain readable but are not covered by the new integrity check.
 
 ## Lint decisions
 
@@ -45,7 +49,7 @@ Command used by the service:
 harbor lint <package-dir> --json
 ```
 
-Real batch result:
+Real batch result for the original 25 packages:
 
 - Packages generated: **25/25**
 - `lint_status: "passed"`: **25/25**
@@ -53,6 +57,8 @@ Real batch result:
 - Logs: `reports/harbor/<task_id>/lint.log` (gitignored)
 - `execution_status`: **`not_run` for all 25**
 - Reward: **`null` for all 25**
+
+Those packages predate target-scoped verifier scripts and package-hash fields, so they do not demonstrate the newer integrity checks. On 2026-12-05, `task_f67c2bb6c2` was regenerated with the current code and linted again: Harbor CLI `0.25.0` returned `passed` with 0 findings, the record contains `package_hash`, and `verification_targets` lists the extracted feature and regression targets. The remaining 24 stored packages must be regenerated before relying on target counts or hash binding.
 
 Lint proves the packages satisfy Harbor's static rules. It does not prove the task is solvable, that tests pass, or that a reward was earned.
 

@@ -109,6 +109,81 @@ def test_baseline_all_passed_fails_reference_execution_gate() -> None:
     assert "do not demonstrate the missing behaviour" in snapshot["items"][6]["detail"]
 
 
+def test_any_discriminating_feature_passing_on_baseline_fails_the_gate() -> None:
+    snapshot = build_validation(
+        {
+            "tasks": [task_record()],
+            "references": {},
+            "tests": {
+                "task_demo": {
+                    "feature": [
+                        {"id": "ft_one", "status": "passed"},
+                        {"id": "ft_two", "status": "passed"},
+                    ],
+                    "regression": [],
+                    "negative": [],
+                    "baseline": [
+                        {"id": "ft_one", "status": "failed"},
+                        {"id": "ft_two", "status": "passed"},
+                    ],
+                }
+            },
+            "harbor_packages": [],
+        },
+        "task_demo",
+    )
+
+    gate = snapshot["items"][6]
+    assert gate["status"] == "failed"
+    assert gate["evidence"]["non_discriminating"] == ["ft_two"]
+    assert "ft_two" in gate["detail"]
+
+
+def test_missing_negative_baseline_row_keeps_the_gate_not_run() -> None:
+    snapshot = build_validation(
+        {
+            "tasks": [task_record()],
+            "references": {},
+            "tests": {
+                "task_demo": {
+                    "feature": [{"id": "ft_one", "status": "passed"}],
+                    "regression": [],
+                    "negative": [{"id": "nt_one", "status": "passed"}],
+                    "baseline": [{"id": "ft_one", "status": "failed"}],
+                }
+            },
+            "harbor_packages": [],
+        },
+        "task_demo",
+    )
+
+    gate = snapshot["items"][6]
+    assert gate["status"] == "not_run"
+    assert gate["evidence"]["missing_baseline"] == ["nt_one"]
+    assert "Baseline comparison is incomplete" in gate["detail"]
+
+
+def test_regression_only_test_plan_is_rejected() -> None:
+    snapshot = build_validation(
+        {
+            "tasks": [task_record()],
+            "references": {},
+            "tests": {
+                "task_demo": {
+                    "feature": [],
+                    "regression": [{"id": "rt_one", "status": "passed"}],
+                    "negative": [],
+                }
+            },
+            "harbor_packages": [],
+        },
+        "task_demo",
+    )
+
+    assert snapshot["items"][5]["status"] == "failed"
+    assert "No changed feature or negative tests" in snapshot["items"][5]["detail"]
+
+
 def test_baseline_infrastructure_error_fails_reference_execution_gate() -> None:
     snapshot = build_validation(
         {

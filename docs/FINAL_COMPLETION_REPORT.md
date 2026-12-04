@@ -3,7 +3,8 @@
 Date: 2026-12-05
 Project: CodeForge AI (`ap371-cloud/CODEFORGE-AI`)
 Branch: `feat/complete-test-validation-pipeline`
-Audited implementation HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d` (pushed to `origin`)
+Audited implementation HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d` (previous green run)
+Current hardening pass: working tree dated 2026-12-05; commit/CI evidence is recorded after push and is not inferred from the previous HEAD.
 
 ## Executive result
 
@@ -15,17 +16,17 @@ Docker-based Harbor trial execution was not run because no usable Docker daemon 
 
 | Classification | Areas |
 | --- | --- |
-| **IMPLEMENTED** | Repository analysis, discovery, deterministic task generation, reference extraction, local test runner, baseline comparison, six-state execution statuses, eight-gate validation, Harbor packaging/lint/run path, reports, log endpoint, frontend views, API, CLI |
-| **TESTED** | 73 unit/integration tests; `compileall`; `node --check` |
-| **INTEGRATION_VERIFIED** | Live API/frontend smoke; 3 real local execution runs with baseline capture; 25/25 Harbor package generation and lint; latest PR CI success for audited HEAD |
+| **IMPLEMENTED** | Repository analysis, discovery, deterministic task generation with changed-test criteria, reference extraction with diagnostics, local test runner, baseline comparison, six-state execution statuses, eight-gate validation, quality scoring, Harbor packaging/lint/run path, target-scoped verifier scripts, package-hash binding, reports, log endpoint, frontend views, API, CLI |
+| **TESTED** | 81 unit/integration tests; `compileall`; `node --check`; offline fixture E2E |
+| **INTEGRATION_VERIFIED** | Live API/frontend smoke (earlier pass); 3 real local execution runs with baseline capture; 25/25 original Harbor package generation and lint; regenerated target-scoped package lint; previous PR CI success |
 | **BLOCKED** | Harbor Docker/Oracle trial and reward verification; full 269-row matrix on this host |
-| **NOT_IMPLEMENTED** | PDF export; containerized execution for untrusted/full-matrix runs; improved feature-test extraction for non-discriminating baselines |
+| **NOT_IMPLEMENTED** | PDF export; containerized execution for untrusted/full-matrix runs |
 
 ## End-to-end workflow status
 
 | Workflow | Status | Evidence |
 | --- | --- | --- |
-| Start application | PASS | `python -m codeforge.main serve --host 127.0.0.1 --port 8766`; `/api/health` -> `ok` |
+| Start application | PASS | `python -m codeforge.main serve --host 127.0.0.1 --port 8767`; `/api/health` -> `ok` |
 | Open frontend | PASS | `GET /` -> 200 |
 | Connect/analyze repository | PASS (existing real run) | `pallets/click` at `08b803cf32ceb2ae6a772c62d5da42757a897d44` |
 | Discover candidates | PASS (existing real run) | 529 commits scanned, 25 accepted, 1 duplicate |
@@ -33,12 +34,12 @@ Docker-based Harbor trial execution was not run because no usable Docker daemon 
 | Extract reference artifacts | PASS (existing real run) | 25 references; five checks per task; 269 test rows |
 | Execute reference tests | PARTIAL / INTEGRATION_VERIFIED (sample) | 3 tasks, 10/10 reference rows passed |
 | Capture baseline behaviour | PARTIAL / INTEGRATION_VERIFIED (sample) | 7 baseline rows: 5 passed, 2 failed |
-| Compare baseline vs reference | PASS | Gate 7 passed for `task_f67c2bb6c2` and `task_c4dd0cd968`; correctly failed for `task_34e513b402` |
-| Run eight-gate validation | PASS (snapshot) | Missing evidence stays `not_run`; one failed gate fails the task |
-| Generate Harbor package | PASS | 25/25 packages |
-| Run Harbor lint | PASS | 25/25 `passed`, 0 findings (`harbor 0.25.0`) |
+| Compare baseline vs reference | PASS (strict) | Gate 7 passed only for `task_f67c2bb6c2`; correctly failed for `task_c4dd0cd968` and `task_34e513b402` |
+| Run eight-gate validation | PASS (snapshot) | Missing evidence stays `not_run`; any failed gate fails the task |
+| Generate Harbor package | PASS | 25/25 original packages; one regenerated with target-scoped verifier and hash |
+| Run Harbor lint | PASS | 25/25 original packages linted; regenerated `task_f67c2bb6c2` passed again with 0 findings (`harbor 0.25.0`) |
 | Execute Harbor trial | BLOCKED (environment) | CLI ready, Docker unavailable; `reward=null` |
-| Generate report | PASS | JSON report plus CSV export |
+| Generate report | PASS | JSON report plus CSV export; 3 reports stored |
 | Restart/persisted data | PASS (state-backed) | JSON state reloads repositories/tasks/references/packages/reports |
 | Frontend pages/actions | PASS | Eight routes; live smoke passed |
 
@@ -46,45 +47,51 @@ Docker-based Harbor trial execution was not run because no usable Docker daemon 
 
 | Task | Reference | Baseline | Gate 7 | Overall | Interpretation |
 | --- | --- | --- | --- | --- | --- |
-| `task_f67c2bb6c2` | 2/2 passed | 1 failed | `passed` | `not_run` | Baseline discriminates; Harbor trial missing |
-| `task_c4dd0cd968` | 4/4 passed | 1 failed, 2 passed | `passed` | `not_run` | Baseline discriminates; Harbor trial missing |
-| `task_34e513b402` | 4/4 passed | 3/3 passed | `failed` | `failed` | Feature tests do not demonstrate missing behaviour |
+| `task_f67c2bb6c2` | 1/1 passed | 1 failed | `passed` | `not_run` | Baseline discriminates; Harbor trial missing |
+| `task_c4dd0cd968` | 4/4 passed | 1 failed, 2 passed | `failed` | `failed` | Two changed rows already pass on baseline; strict Gate 7 rejects |
+| `task_34e513b402` | 4/4 passed | 3/3 passed | `failed` | `failed` | Stored feature rows do not demonstrate missing behaviour; prior evidence preserved |
 
-This is the core trust result: the system does not convert an all-pass baseline into a validation success. It records the failure and explains it.
+This is the core trust result: the system does not convert a partial or all-pass baseline into a validation success. It records the failure and explains it. The stored `task_34e513b402` rows predate the hardened extractor; a separate read-only extraction check now selects only `test_sentinel_value_is_a_bare_object` as the discriminating changed feature test.
 
 ## Verification layers
 
 | Layer | Result |
 | --- | --- |
-| Local tests | **Verified**: `python -m pytest -q` -> 73 passed, 1 third-party warning |
+| Local tests | **Verified**: `python -m pytest -q` -> 81 passed, 1 third-party warning |
 | Local static checks | **Verified**: `python -m compileall -q src tests`; `node --check frontend/assets/app.js` |
-| Local API/frontend | **Verified**: health, meta, tasks, Harbor packages, and root returned 200 |
+| Offline fixture E2E | **Verified**: 7 gates passed, Harbor gate `not_run`, report written, no network |
+| Local API/frontend | **Verified**: health, meta, tasks, reports, Harbor packages, JSON/CSV downloads, and root returned 200 on port 8767 |
 | Local execution | **Verified (sample)**: 3 tasks, 10 reference rows, 7 baseline rows |
-| CI | **Verified for audited HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d`**: PR run `47406093998` completed successfully. Earlier push/PR runs also passed for `820034a`. |
-| Harbor package/lint | **Verified**: 25/25 generated, 25/25 lint passed |
+| CI | **Previous HEAD only**: run `47406093998` passed for `a596b966...`; current pass pending push |
+| Harbor package/lint | **Verified**: 25/25 original generated/linted; regenerated target-scoped package passed |
 | Docker | **Not available**: `docker_installed=false`, `docker_ready=false` |
 | Harbor trial/reward | **Not verified**: no Docker trial or numeric reward claimed |
 
-## Changes made in this pass
+## Changes landed in this branch
 
 - Baseline lifecycle:
-  - `src/codeforge/execution.py` - run feature targets on the unfixed tree before applying the solution, per-row baseline results, timeout/infra classification.
-  - `src/codeforge/execution_service.py` - persist baseline rows and execution metadata; serialize executions with a non-blocking lock.
-  - `src/codeforge/config.py`, `config/settings.yaml`, `.env.example` - `capture_baseline` setting and env override.
+  - `src/codeforge/execution.py` - feature and negative targets run on the unfixed tree before applying the solution, per-row baseline results, timeout/infra classification, class-qualified pytest targets, no-tests-collected exit mapping.
+  - `src/codeforge/execution_service.py` - persist baseline rows and execution metadata; serialize executions with a non-blocking lock; task `execution_status` follows Gate 7.
 - Validation:
-  - `src/codeforge/validation.py` - gate 7 requires passing reference rows plus baseline evidence showing at least one feature failure; all-pass baseline fails with an explicit reason; baseline timeout/infra are failed evidence.
-- Status model:
-  - `src/codeforge/models.py` - `timeout`, `infrastructure_error`, `skipped` statuses preserved end to end.
+  - `src/codeforge/validation.py` - Gate 7 requires every applicable feature/negative row to fail on baseline; partial and all-pass baselines fail with explicit non-discriminating ids; regression-only plans fail.
+- Test extraction:
+  - `src/codeforge/solutions.py` - excludes context-only and docstring-only edits, distinguishes standalone raises from mixed feature assertions, maps class-qualified targets, records diagnostics.
+- Generation and quality:
+  - `src/codeforge/generation.py` - acceptance criteria use added and modified behavioral tests plus the baseline-discrimination rule.
+  - `src/codeforge/quality.py`, `src/codeforge/main.py` - quality/evidence/diversity scores, duplicate detection, rejection reasons, non-destructive `quality` CLI.
+- Harbor:
+  - `src/codeforge/harbor.py` - target-scoped `test.sh`, fail-closed empty targets, verification-target records, package directory hash, manifest patch hash.
 - Reporting:
   - `src/codeforge/reporting.py` - `execution_summary` for every group, baseline rows, failure reasons, durations, gate evidence, Harbor details, CSV parity.
-- API:
-  - `src/codeforge/app.py` - `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference|baseline`, path-scoped to `generated_tasks/`.
-- Frontend:
-  - `frontend/assets/app.js` - distinct timeout/infra/skipped badges, baseline comparison table, log links, dynamic execution status, disabled-execution reason.
-- Tests:
-  - `tests/unit/test_execution.py`, `test_validation.py`, `test_reporting.py`, `test_app.py` - baseline lifecycle, gate-7 discrimination, all-pass baseline rejection, timeout/infra handling, CSV/JSON fields, log endpoint.
+- API and frontend:
+  - `src/codeforge/app.py` - Gate-7-aligned `execution_status` on validation, log endpoint, JSON/CSV report downloads.
+  - `frontend/assets/app.js` - real dashboard metrics, quality badges, baseline gate semantics, distinct statuses, endpoint error banner, report body preview, JSON/CSV export, Harbor targets/hash.
+- Tests and CI:
+  - `tests/unit/test_solutions.py`, `test_validation.py`, `test_quality.py`, `test_harbor.py`, `test_generation.py`, `test_app.py` - extraction, strict Gate 7, quality, package integrity, Gate-7 status.
+  - `tests/integration/test_fixture_pipeline.py` - deterministic offline build/extract/execute/validate/report fixture.
+  - `.github/workflows/tests.yml` - explicit fixture E2E step and failure artifact upload.
 - Docs:
-  - `docs/API_CONTRACTS.md`, `docs/REMAINING_WORK_PLAN.md`, `docs/PROJECT_COMPLETION_AUDIT.md`, `docs/FINAL_COMPLETION_REPORT.md`; `README.md`, `DEVELOPMENT_STATUS.md`.
+  - `docs/API_CONTRACTS.md`, `docs/GENERATION.md`, `docs/HARBOR.md`, `docs/PROJECT_COMPLETION_AUDIT.md`, `docs/FINAL_COMPLETION_REPORT.md`; `README.md`, `DEVELOPMENT_STATUS.md`.
 
 ## Security and reliability notes
 
@@ -100,10 +107,11 @@ This is the core trust result: the system does not convert an all-pass baseline 
 
 1. **Harbor Docker trial/reward: blocked.** No usable Docker daemon on this Windows-only machine. Packages and lint are real; the trial is not.
 2. **Full 269-row matrix: not run.** Only 10 reference rows have evidence. The rest remain `not_run` and are reported as such.
-3. **Benchmark quality gap.** Some extracted feature tests also pass on the baseline (`task_34e513b402`). Gate 7 correctly rejects the task; improving test extraction is follow-up work.
-4. **No sandbox for local execution.** Full-matrix execution should happen on a trusted host or in a container.
-5. **PDF export: not implemented.** JSON and CSV are implemented.
-6. **Legacy mojibake.** Some old README/DEVELOPMENT_STATUS arrows/em dashes render incorrectly.
+3. **Stored benchmark evidence predates extractor hardening.** `task_34e513b402` and `task_c4dd0cd968` are correctly rejected under strict Gate 7; current extraction was verified separately without overwriting old rows.
+4. **Older Harbor packages lack integrity fields.** Only the regenerated `task_f67c2bb6c2` package has target-scoped verification and `package_hash`; regenerate the other 24 before relying on those checks.
+5. **No sandbox for local execution.** Full-matrix execution should happen on a trusted host or in a container.
+6. **PDF export: not implemented.** JSON and CSV are implemented.
+7. **Legacy mojibake.** Some old README/DEVELOPMENT_STATUS arrows/em dashes render incorrectly.
 
 ## Final standard
 

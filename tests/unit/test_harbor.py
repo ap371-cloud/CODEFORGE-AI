@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from codeforge.config import load_settings
-from codeforge.harbor import HarborExecutionDisabled, HarborPackageError, HarborService
+from codeforge.harbor import HarborExecutionDisabled, HarborPackageError, HarborService, _verification_targets
 from codeforge.state import StateStore
 
 
@@ -97,9 +97,35 @@ def test_harbor_package_generation_creates_valid_task_tree(tmp_path: Path) -> No
     assert "pytest==9.0.2" in dockerfile
     if os.name != "nt":
         assert (root / "tests" / "test.sh").stat().st_mode & 0o111
+    test_script = (root / "tests" / "test.sh").read_text(encoding="utf-8")
+    assert "No extracted feature, negative, or regression targets were recorded." in test_script
+    assert "python -m pytest -q; then" not in test_script
+    assert package["package_hash"]
+    assert package["verification_targets"] == []
     assert package["lint_status"] == "not_run"
     assert package["execution_status"] == "not_run"
     assert store.load()["harbor_packages"][0]["task_id"] == "task_demo"
+
+
+def test_harbor_verification_targets_use_extracted_class_and_file_targets() -> None:
+    targets = _verification_targets(
+        {
+            "feature": [
+                {"file": "tests/test_core.py", "name": "test_value"},
+                {"file": "tests/test_core.py", "name": "test_method", "class_name": "TestRejects"},
+                {"file": "../escape.py", "name": "test_bad"},
+            ],
+            "negative": [{"file": "tests/test_core.py", "name": "test_error"}],
+            "regression": [{"file": "tests/test_core.py"}],
+        }
+    )
+
+    assert targets == [
+        "tests/test_core.py::test_value",
+        "tests/test_core.py::TestRejects::test_method",
+        "tests/test_core.py::test_error",
+        "tests/test_core.py",
+    ]
 
 
 def test_harbor_run_is_disabled_by_default(tmp_path: Path) -> None:

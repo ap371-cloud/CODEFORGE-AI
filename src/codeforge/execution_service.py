@@ -63,7 +63,7 @@ class TestExecutionService:
             capture_baseline=self.settings.execution.capture_baseline,
         )
 
-        baseline_rows = result.get("baseline_feature") or []
+        baseline_rows = result.get("baseline") or result.get("baseline_feature") or []
 
         def persist(current: dict) -> None:
             tests_record = {**result["tests"]}
@@ -71,14 +71,28 @@ class TestExecutionService:
                 tests_record["baseline"] = baseline_rows
             tests_record["execution"] = {
                 key: result[key]
-                for key in ("status", "execution_mode", "started_at", "finished_at", "summary", "security_note")
+                for key in (
+                    "status",
+                    "execution_mode",
+                    "started_at",
+                    "finished_at",
+                    "summary",
+                    "baseline_summary",
+                    "security_note",
+                )
                 if key in result
             }
             current["tests"][task_id] = tests_record
-            current["validation"][task_id] = build_validation(current, task_id)["items"]
+            snapshot = build_validation(current, task_id)
+            current["validation"][task_id] = snapshot["items"]
+            gate_status = next(
+                (item["status"] for item in snapshot["items"] if item["id"] == "reference_tests"),
+                "not_run",
+            )
             for record in current["tasks"]:
                 if record.get("id") == task_id:
-                    record["execution_status"] = result["status"]
+                    # Reference execution passed does not mean the task passed Gate 7.
+                    record["execution_status"] = gate_status
                     # A reference-test pass is only one validation gate; do not mark the task validated.
 
         updated_state = self.store.update(persist)

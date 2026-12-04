@@ -209,6 +209,23 @@ Unknown or unanalyzed repository returns `409 repository_not_ready`. Git failure
       "technical_context": string[],
       "changed_files": string[],
       "test_files": string[],
+      "execution_status": "passed|failed|timeout|infrastructure_error|not_run|skipped",
+      "quality": {
+        "classification": "strong|weak|rejected",
+        "quality_score": number,
+        "evidence_completeness": number,
+        "diversity_score": number,
+        "specificity_score": number,
+        "changed_symbols": string[],
+        "test_targets": string[],
+        "feature_tests": number,
+        "negative_tests": number,
+        "baseline_passed": string[],
+        "duplicate_of": string|null,
+        "duplicate_similarity": number|null,
+        "rejection_reasons": string[],
+        "assessed_from": "git_diff_and_test_plan"
+      },
       "generated_at": string
     }
   ],
@@ -249,9 +266,17 @@ Response: `{ "items": [ ...task objects... ], "source": "pipeline" }`. Generatio
   "prepared_at": string,
   "patch": string,
   "tests": {
-    "feature": [{ "id": string, "name": string, "file": string, "expected": string, "status": "not_run" }],
+    "feature": [{ "id": string, "name": string, "file": string, "class_name": string|null, "expected": string, "status": "not_run", "changed_symbols": string[], "mixed_assertions": boolean }],
     "regression": [{ "id": string, "name": string, "file": string, "expected": string, "status": "not_run" }],
-    "negative": [{ "id": string, "name": string, "file": string, "expected": string, "status": "not_run" }],
+    "negative": [{ "id": string, "name": string, "file": string, "class_name": string|null, "expected": string, "status": "not_run" }],
+    "diagnostics": {
+      "context_only": string[],
+      "docstring_only": string[],
+      "removed_tests": string[],
+      "not_collectable": string[],
+      "missing_targets": string[],
+      "unmapped_tests": string[]
+    },
     "source": "pipeline",
     "prepared_at": string
   }
@@ -273,7 +298,7 @@ Response: `{ "items": [ ...task objects... ], "source": "pipeline" }`. Generatio
 
 `POST /api/tasks/{task_id}/execute` runs extracted feature, regression, and negative test entries in a disposable Git worktree and records per-test exit codes, durations, timestamps, and bounded log files. It updates `/api/tests/{task_id}` and `/api/validation/{task_id}`.
 
-When baseline capture is enabled, the identical feature-test targets run once on the unfixed baseline before the solution patch is applied. Baseline rows are stored separately under `tests[task_id].baseline` so a baseline failure cannot be mistaken for a reference failure. The execution metadata is stored under `tests[task_id].execution` (`status`, `execution_mode`, `started_at`, `finished_at`, `summary`, `security_note`).
+When baseline capture is enabled, the same feature and negative test targets run once on the unfixed baseline before the solution patch is applied. Baseline rows are stored separately under `tests[task_id].baseline` so a baseline failure cannot be mistaken for a reference failure. The execution metadata is stored under `tests[task_id].execution` (`status`, `execution_mode`, `started_at`, `finished_at`, `summary`, `security_note`).
 
 Local execution is **disabled by default** because repository tests execute arbitrary Python code and this runner is not a security sandbox. To opt in for trusted repositories only, set `execution.allow_local_execution: true` in `config/settings.yaml` or set `CODEFORGE_ALLOW_LOCAL_EXECUTION=true`. Baseline capture is controlled by `execution.capture_baseline` (default `true`) or `CODEFORGE_CAPTURE_BASELINE`. Keep the API bound to localhost. Do not enable this for public deployments or untrusted repositories. A successful reference test run is only one validation gate and does not mark the task validated.
 
@@ -327,6 +352,9 @@ Gate 7 (`reference_tests`) requires both a complete, passing reference run and b
   "name": "codeforge/<task_id>",
   "schema_version": "0.25.0",
   "package_path": string,
+  "package_hash": string,
+  "combined_patch_sha256": string,
+  "verification_targets": string[],
   "generated_at": string,
   "lint_status": "not_run|passed|failed",
   "lint_findings": [],
@@ -336,7 +364,7 @@ Gate 7 (`reference_tests`) requires both a complete, passing reference run and b
 }
 ```
 
-`POST /api/harbor/packages/{task_id}/lint` runs `harbor lint --json` only when the installed CLI matches the configured version; it stores findings and a lint log. `POST /api/harbor/packages/{task_id}/run` is opt-in and requires both a passed lint and a reachable Docker daemon; it runs the Oracle agent and stores the real reward, summary, command, timestamps, and logs. Reward stays `null` until a trial result exists.
+`POST /api/harbor/packages/{task_id}/lint` runs `harbor lint --json` only when the installed CLI matches the configured version; it stores findings and a lint log. Lint and trial calls verify `package_hash` before running, so a package modified after generation is rejected with `409 harbor_package_error`. `verification_targets` lists the exact pytest targets the verifier will run; an empty list fails closed with reward `0`. `POST /api/harbor/packages/{task_id}/run` is opt-in and requires both a passed lint and a reachable Docker daemon; it runs the Oracle agent and stores the real reward, summary, command, timestamps, and logs. Reward stays `null` until a trial result exists.
 
 | Case | Status | `error.code` |
 | --- | --- | --- |

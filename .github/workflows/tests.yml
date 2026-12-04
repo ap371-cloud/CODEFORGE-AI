@@ -70,5 +70,21 @@ jobs:
           curl --fail --silent http://127.0.0.1:8765/api/meta > /tmp/codeforge-meta.json
           curl --fail --silent --output /dev/null http://127.0.0.1:8765/
           echo "Application startup, metadata API, and frontend route OK."
+      - name: Run deterministic local fixture end-to-end
+        run: python -m pytest tests/integration/test_fixture_pipeline.py -q
       - name: Run unit tests
         run: python -m pytest -q
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeforge-failure-artifacts
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            state/
+            reports/
+            generated_tasks/
+            /tmp/codeforge-server.log
+            /tmp/codeforge-health.json
+            /tmp/codeforge-meta.json

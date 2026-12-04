@@ -287,6 +287,10 @@ def create_app(
 
         def persist(current: dict) -> None:
             current["validation"][task_id] = snapshot["items"]
+            gate_status = next(
+                (item["status"] for item in snapshot["items"] if item["id"] == "reference_tests"),
+                "not_run",
+            )
             for task in current["tasks"]:
                 if task.get("id") == task_id:
                     task["status"] = (
@@ -294,6 +298,7 @@ def create_app(
                         else "failed" if snapshot["status"] == "failed"
                         else "generated"
                     )
+                    task["execution_status"] = gate_status
             report = {
                 "task_id": task_id,
                 "status": snapshot["status"],
