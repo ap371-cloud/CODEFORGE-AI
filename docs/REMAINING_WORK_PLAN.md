@@ -1,7 +1,7 @@
 # Remaining Work Plan
 
 Date: 2026-12-05
-Branch: `feat/complete-test-validation-pipeline` (code commit `820034a`; documentation commits follow it)
+Branch: `feat/complete-test-validation-pipeline` (audited implementation HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d`; this document update is subsequent)
 
 ## Status key
 
@@ -26,7 +26,7 @@ Branch: `feat/complete-test-validation-pipeline` (code commit `820034a`; documen
 | Saved log access | DONE | `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference\|baseline`, path-scoped to `generated_tasks/`. |
 | Frontend | DONE | Eight routes; distinct status badges; baseline comparison table; log links; demo records isolated behind `?demo=1`. |
 | Tests and static checks | VERIFIED | `python -m pytest -q` -> 73 passed, 1 third-party warning; `compileall` and `node --check` pass. |
-| CI | VERIFIED for `820034a` | Push run `47405638219` and PR run `47405648219` succeeded (HEAD `820034ad05848261bd8138b0c61058649b0cd3a7`). |
+| CI | VERIFIED for current audited HEAD | PR run `47406093998` completed successfully after dependency install, compile, frontend syntax, API smoke, and unit-test steps. Earlier runs `47405638219` and `47405648219` also passed for `820034a`. |
 
 ## Known bugs and quality findings
 
@@ -50,7 +50,7 @@ Branch: `feat/complete-test-validation-pipeline` (code commit `820034a`; documen
 | P2 | Frontend polish for baseline/failure detail | PARTIAL | Baseline table and badges exist; richer per-gate diagnostics could be added. |
 | P3 | PDF export | MISSING | JSON and CSV are complete. PDF needs a dependency decision. |
 | P3 | Clean legacy mojibake in README/DEVELOPMENT_STATUS | MISSING | Cosmetic; do with an encoding-aware rewrite, not blind replacement. |
-| P4 | CI for this pass | DONE | Push run `47405638219` and PR run `47405648219` succeeded for `820034a`. |
+| P4 | CI for current audited HEAD | DONE | PR run `47406093998` completed successfully for audited HEAD `a596b96676c15bd7e6fb67e3d0810bc99740575d`. |
 | P4 | PR #1 description refresh | DONE after update | Keep evidence and limitations accurate; do not merge. |
 
 ## Security and operational notes
