@@ -1,7 +1,7 @@
 # Remaining Work Plan
 
 Date: 2026-12-05
-Branch: `feat/complete-test-validation-pipeline` (commit `820034a`, pushed to `origin`)
+Branch: `feat/complete-test-validation-pipeline` (code commit `820034a`; documentation commits follow it)
 
 ## Status key
 

@@ -1,7 +1,7 @@
 # Project Completion Audit
 
 Date: 2026-12-05
-Branch audited: `feat/complete-test-validation-pipeline` (`HEAD 820034a`, pushed to `origin`)
+Branch audited: `feat/complete-test-validation-pipeline` (code commit `820034a`; documentation commits follow it)
 
 ## Scope
 
