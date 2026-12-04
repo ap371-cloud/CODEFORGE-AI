@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-05
+
+### Added
+- Baseline-vs-reference execution: feature tests run on the unfixed baseline before the solution patch, and baseline rows are stored separately from reference rows.
+- `execution.capture_baseline` setting and `CODEFORGE_CAPTURE_BASELINE` environment override (enabled by default).
+- `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference|baseline`, scoped to `generated_tasks/`.
+- Distinct `timeout`, `infrastructure_error`, and `skipped` execution statuses across execution, validation, reporting, and frontend badges.
+- Baseline comparison table and saved-log links in the frontend test view.
+- JSON `execution_summary` and expanded CSV export with baseline/reference rows, failure reasons, durations, gate evidence, and Harbor details.
+
+### Changed
+- Gate 7 (`reference_tests`) now requires a passing reference run plus baseline evidence showing that at least one feature test fails before the fix.
+- An all-pass baseline is reported as `failed` with an explicit "does not demonstrate the missing behaviour" reason instead of being accepted.
+- Budget-exhausted tests are recorded as `not_run`; timeouts and environment failures are no longer collapsed into assertion failures.
+- Local executions are serialized with a non-blocking lock; concurrent requests return `409 test_execution_unavailable`.
+- Completion audit, final report, and remaining-work plan moved under `docs/`.
+
+### Fixed
+- Pytest no longer collects `TestExecutionService` as a test class.
+- Harbor lint and Harbor trial are reported separately; lint-only evidence leaves the Harbor gate `not_run` instead of implying success.
+
 ## 2026-12-04
 
 ### Added

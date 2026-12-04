@@ -18,6 +18,27 @@ class ReportTaskNotFound(Exception):
     code = "task_not_found"
 
 
+def _execution_summary(tests: dict) -> dict:
+    statuses = ("passed", "failed", "timeout", "infrastructure_error", "not_run", "skipped")
+    summary = {}
+    for group in ("feature", "regression", "negative", "baseline"):
+        rows = tests.get(group, [])
+        summary[group] = {
+            "total": len(rows),
+            **{name: sum(row.get("status") == name for row in rows) for name in statuses},
+        }
+    reference_rows = [
+        row
+        for group in ("feature", "regression", "negative")
+        for row in tests.get(group, [])
+    ]
+    summary["reference_total"] = {
+        "total": len(reference_rows),
+        **{name: sum(row.get("status") == name for row in reference_rows) for name in statuses},
+    }
+    return summary
+
+
 class ReportService:
     """Create an exact, durable JSON snapshot for a task."""
 
@@ -53,6 +74,7 @@ class ReportService:
             "candidate": candidate,
             "reference": state["references"].get(task_id),
             "tests": state["tests"].get(task_id, {}),
+            "execution_summary": _execution_summary(state["tests"].get(task_id, {})),
             "validation": validation,
             "harbor_packages": [
                 item for item in state["harbor_packages"]
@@ -109,22 +131,39 @@ class ReportService:
         output = io.StringIO()
         writer = csv.writer(output)
         writer.writerow(["section", "field", "value"])
+        writer.writerow(["report", "task_id", body.get("task_id")])
+        writer.writerow(["report", "status", body.get("status")])
+        writer.writerow(["report", "generated_at", body.get("generated_at")])
         task = body.get("task") or {}
         for key in ("id", "title", "status", "repository_id", "baseline_commit", "evidence_commit", "category", "difficulty"):
             writer.writerow(["task", key, task.get(key)])
+        repository = body.get("repository") or {}
+        for key in ("id", "url", "name", "baseline_commit"):
+            writer.writerow(["repository", key, repository.get(key)])
+        summary = body.get("execution_summary") or {}
+        for group, counts in summary.items():
+            for field, value in counts.items():
+                writer.writerow(["execution_summary", f"{group}.{field}", value])
         validation = body.get("validation") or {}
         writer.writerow(["validation", "status", validation.get("status")])
         for item in validation.get("items", []):
             writer.writerow(["gate", item.get("id"), item.get("status")])
             writer.writerow(["gate_detail", item.get("id"), item.get("detail")])
+            writer.writerow(["gate_command", item.get("id"), item.get("command")])
+            writer.writerow(["gate_duration_ms", item.get("id"), item.get("duration_ms")])
+            writer.writerow(["gate_failure_reason", item.get("id"), item.get("failure_reason")])
         tests = body.get("tests") or {}
-        for group in ("feature", "regression", "negative"):
+        for group in ("feature", "regression", "negative", "baseline"):
             for row in tests.get(group, []):
-                writer.writerow([f"test:{group}", row.get("name") or row.get("file"), row.get("status")])
+                label = row.get("name") or row.get("file")
+                writer.writerow([f"test:{group}", label, row.get("status")])
+                writer.writerow([f"test:{group}:failure", label, row.get("failure_reason")])
+                writer.writerow([f"test:{group}:duration_ms", label, row.get("duration_ms")])
         for package in body.get("harbor_packages", []):
             writer.writerow(["harbor", "lint_status", package.get("lint_status")])
             writer.writerow(["harbor", "execution_status", package.get("execution_status")])
             writer.writerow(["harbor", "reward", package.get("reward")])
+            writer.writerow(["harbor", "lint_findings", len(package.get("lint_findings") or [])])
         return output.getvalue()
 
     def load_body(self, task_id: str) -> dict:

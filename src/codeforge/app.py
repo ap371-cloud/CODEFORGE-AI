@@ -319,6 +319,22 @@ def create_app(
     def tests(task_id: str) -> dict:
         return {**store.load()["tests"].get(task_id, {}), "source": "pipeline"}
 
+    @app.get("/api/tasks/{task_id}/logs/{test_id}")
+    def test_log(task_id: str, test_id: str, phase: str = "reference") -> Response:
+        if phase not in {"reference", "baseline"}:
+            return _error("invalid_phase", "Supported log phases: reference, baseline", 400)
+        groups = ("feature", "regression", "negative") if phase == "reference" else ("baseline",)
+        record = store.load()["tests"].get(task_id) or {}
+        rows = [row for group in groups for row in record.get(group, [])]
+        row = next((item for item in rows if item.get("id") == test_id), None)
+        if row is None or not row.get("log_path"):
+            return _error("log_not_found", f"No saved log for {test_id}", 404)
+        log_path = Path(row["log_path"]).resolve()
+        log_root = settings.path("generated_tasks_dir").resolve()
+        if not log_path.is_file() or not log_path.is_relative_to(log_root):
+            return _error("log_not_found", f"No saved log for {test_id}", 404)
+        return Response(content=log_path.read_text(encoding="utf-8", errors="replace"), media_type="text/plain; charset=utf-8")
+
     @app.get("/api/harbor/packages")
     def harbor_packages() -> dict:
         return {"items": store.load()["harbor_packages"], "source": "pipeline"}

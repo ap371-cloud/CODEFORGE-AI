@@ -15,9 +15,10 @@ The current workspace pipeline state is a real run against [`pallets/click`](htt
 | History scan | 529 commits scanned, 25 candidates accepted, 1 duplicate collapsed |
 | Task generation | 25/25 deterministic tasks, all `generated` |
 | Reference extraction | 25/25 references, five checks passed per task |
-| Test plan | 269 rows: 202 feature, 42 regression, 25 negative, all `not_run` |
+| Test plan | 269 rows: 202 feature, 42 regression, 25 negative |
+| Local test execution | 10/269 reference rows passed on 3 tasks; 7 baseline rows captured (2 failed, 5 passed) |
 | Harbor packages | 25/25 generated, 25/25 passed Harbor `0.25.0` lint, 0 findings |
-| Automated tests | 64 passed |
+| Automated tests | 73 passed |
 | Harbor trial execution | Not run — no usable Docker daemon in this Windows-only setup; reward stays `null` |
 
 The distinction matters: package generation and static lint are verified, but no Docker trial, reward, or fully validated task is claimed.
@@ -72,7 +73,7 @@ The frontend has an explicit sample mode at <http://127.0.0.1:8000/?demo=1>. Sam
 | Discovery | `GET /api/candidates`, `POST /api/discovery` |
 | Tasks | `GET /api/tasks`, `POST /api/tasks/generate` |
 | References | `GET/POST /api/tasks/{task_id}/reference` |
-| Tests | `GET /api/tests/{task_id}`, `POST /api/tasks/{task_id}/execute` |
+| Tests | `GET /api/tests/{task_id}`, `POST /api/tasks/{task_id}/execute`, `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference|baseline` |
 | Validation | `GET /api/validation/{task_id}`, `POST /api/validation/{task_id}/run` |
 | Harbor | `GET /api/harbor/packages`, `POST /api/harbor/packages/{task_id}`, `/lint`, `/run` |
 | Reports | `GET /api/reports`, `POST /api/reports/{task_id}/generate`, `GET /api/reports/{task_id}`, `GET /api/reports/{task_id}/download?format=json|csv` |
@@ -87,10 +88,12 @@ The full request/response contract is in [`docs/API_CONTRACTS.md`](docs/API_CONT
 4. Test patch applies at the baseline
 5. Patched tree reconstructs the evidence commit
 6. Extracted test plan is present
-7. Reference tests executed successfully
-8. Harbor package validation passed
+7. Reference tests pass and feature tests fail on the unfixed baseline
+8. Harbor package lint and trial validation passed
 
-A task becomes `validated` only when all eight gates pass. Missing evidence is stored as `not_run`.
+A task becomes `validated` only when all eight gates pass. Missing evidence is stored as `not_run`. Feature tests that also pass on the baseline fail gate 7 because they do not demonstrate the missing behaviour.
+
+Execution results use distinct statuses: `passed`, `failed`, `timeout`, `not_run`, `skipped`, `infrastructure_error`. Timeouts and environment failures are never counted as assertion failures, and budget-exhausted tests remain `not_run`.
 
 ## Harbor packaging
 
@@ -114,6 +117,8 @@ Generated verifiers use a separate environment sandbox, and the image pins `pyte
 
 - Local test execution is **disabled by default**. Repository tests execute arbitrary code and the subprocess runner is **not a security sandbox**.
 - Enable local execution only for trusted repositories: set `execution.allow_local_execution: true` or `CODEFORGE_ALLOW_LOCAL_EXECUTION=true`.
+- Baseline capture is enabled by default (`execution.capture_baseline` / `CODEFORGE_CAPTURE_BASELINE`). Feature tests run once on the unfixed baseline and once after the reference patch.
+- Saved test logs are available through the task log endpoint, scoped to the generated-tasks directory.
 - Harbor execution requires explicit opt-in, Harbor CLI `0.25.0`, and a reachable Docker daemon.
 - Only catalogued repositories are accepted, over HTTPS, at pinned commits.
 - Generated commands and artifacts are path-validated; unsafe task IDs are rejected.
@@ -142,6 +147,10 @@ reports/            execution and lint logs (gitignored)
 - [`docs/REFERENCE_SOLUTIONS.md`](docs/REFERENCE_SOLUTIONS.md) — patch extraction and test plans
 - [`docs/HARBOR.md`](docs/HARBOR.md) — Harbor package layout, lint evidence, execution prerequisites
 - [`docs/API_CONTRACTS.md`](docs/API_CONTRACTS.md) — live API contracts
+
+- [`docs/REMAINING_WORK_PLAN.md`](docs/REMAINING_WORK_PLAN.md) - prioritized remaining work
+- [`docs/PROJECT_COMPLETION_AUDIT.md`](docs/PROJECT_COMPLETION_AUDIT.md) - engineering audit and findings
+- [`docs/FINAL_COMPLETION_REPORT.md`](docs/FINAL_COMPLETION_REPORT.md) - final evidence report
 
 ## Tests
 

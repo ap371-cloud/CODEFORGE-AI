@@ -128,6 +128,39 @@ def test_validation_and_report_missing_states(client: TestClient) -> None:
     assert client.get("/api/reports/task_001").status_code == 404
 
 
+def test_test_log_endpoint_only_serves_saved_logs_inside_generated_tasks(tmp_path: Path) -> None:
+    (tmp_path / "frontend" / "assets").mkdir(parents=True)
+    (tmp_path / "frontend" / "index.html").write_text("<html></html>", encoding="utf-8")
+    log_file = tmp_path / "generated_tasks" / "task_demo" / "execution" / "001-feature.log"
+    log_file.parent.mkdir(parents=True)
+    log_file.write_text("2 passed in 0.10s\n", encoding="utf-8")
+
+    settings = load_settings()
+    app_settings = settings.app.model_copy(update={
+        "data_dir": str(tmp_path / "state"),
+        "generated_tasks_dir": "generated_tasks",
+    })
+    scoped = settings.model_copy(update={"app": app_settings, "project_root": tmp_path})
+    store = StateStore(tmp_path / "state" / "pipeline.json")
+    store.update(lambda state: state.update({
+        "tests": {
+            "task_demo": {
+                "feature": [{"id": "ft_one", "status": "passed", "log_path": str(log_file)}],
+                "baseline": [{"id": "ft_one", "status": "failed", "log_path": str(log_file)}],
+            }
+        }
+    }) or None)
+    client = TestClient(create_app(settings=scoped, store=store))
+
+    response = client.get("/api/tasks/task_demo/logs/ft_one")
+    assert response.status_code == 200
+    assert "2 passed" in response.text
+
+    assert client.get("/api/tasks/task_demo/logs/ft_one?phase=baseline").status_code == 200
+    assert client.get("/api/tasks/task_demo/logs/ft_one?phase=other").status_code == 400
+    assert client.get("/api/tasks/task_demo/logs/missing").status_code == 404
+
+
 def test_corrupt_state_returns_structured_error(tmp_path: Path) -> None:
     state_path = tmp_path / "pipeline.json"
     state_path.write_text("{broken", encoding="utf-8")

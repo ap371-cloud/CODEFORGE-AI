@@ -15,6 +15,21 @@ GATES = (
     ("harbor_validation", "Harbor package validation"),
 )
 
+STATUSES = ("passed", "failed", "timeout", "infrastructure_error", "not_run", "skipped")
+
+
+def _status_counts(rows: list[dict]) -> dict[str, int]:
+    return {
+        name: sum(row.get("status") == name for row in rows)
+        for name in STATUSES
+    }
+
+
+def _timing(rows: list[dict]) -> tuple[str | None, str | None, int]:
+    stamps = [row["executed_at"] for row in rows if row.get("executed_at")]
+    duration = sum(int(row.get("duration_ms") or 0) for row in rows)
+    return (min(stamps) if stamps else None, max(stamps) if stamps else None, duration)
+
 
 def build_validation(state: dict, task_id: str) -> dict:
     """Build an evidence-backed eight-gate snapshot; missing evidence stays not_run."""
@@ -27,13 +42,14 @@ def build_validation(state: dict, task_id: str) -> dict:
         for group in ("feature", "regression", "negative")
         for row in tests.get(group, [])
     ]
+    baseline_rows = tests.get("baseline") or tests.get("baseline_feature") or []
     packages = [
         item for item in state.get("harbor_packages", [])
         if item.get("task_id") == task_id
     ]
     package = packages[-1] if packages else None
 
-    def result(gate_id: str, title: str, status: str, detail: str) -> dict:
+    def result(gate_id: str, title: str, status: str, detail: str, evidence: dict | None = None) -> dict:
         return {
             "id": gate_id,
             "title": title,
@@ -46,6 +62,7 @@ def build_validation(state: dict, task_id: str) -> dict:
             "finished_at": None,
             "failure_reason": detail if status == "failed" else None,
             "detail": detail,
+            "evidence": evidence or {},
         }
 
     criteria_ok = bool(task and task.get("acceptance_criteria") and task.get("instruction"))
@@ -66,6 +83,10 @@ def build_validation(state: dict, task_id: str) -> dict:
         "Solution and test patch artifacts exist" if artifacts_ok
         else "Reference record exists but one or more patch artifacts are missing" if reference is not None
         else "Extract reference patches first",
+        {
+            "solution_patch": str(solution_path) if solution_path else None,
+            "tests_patch": str(tests_path) if tests_path else None,
+        },
     )
 
     checks = {item.get("name"): item for item in (reference or {}).get("checks", [])}
@@ -76,6 +97,7 @@ def build_validation(state: dict, task_id: str) -> dict:
         return result(
             gate_id, title, "passed" if check.get("passed") is True else "failed",
             str(check.get("detail") or check_name),
+            {"check": check_name, "passed": check.get("passed")},
         )
 
     solution_gate = check_gate("solution_patch", GATES[2][1], "solution_applies_at_base")
@@ -87,30 +109,97 @@ def build_validation(state: dict, task_id: str) -> dict:
         "test_plan", GATES[5][1],
         "passed" if plan_ok else "not_run",
         f"{len(execution_rows)} extracted test record(s) available" if plan_ok else "No extracted test plan is available",
+        {"feature": len(tests.get("feature", [])), "regression": len(tests.get("regression", [])), "negative": len(tests.get("negative", []))},
     )
 
     executed_statuses = [row.get("status") for row in execution_rows]
+    counts = _status_counts(execution_rows)
+    baseline_counts = _status_counts(baseline_rows)
+    baseline_required = bool(tests.get("feature")) and any(
+        status not in {None, "not_run", "skipped"} for status in executed_statuses
+    )
+    execute_command = "python -m pytest -q <feature/regression/negative targets>"
+
     if not execution_rows or all(status in {None, "not_run", "skipped"} for status in executed_statuses):
         execution_status, execution_detail = "not_run", "Reference tests have not been executed"
-    elif any(status == "failed" for status in executed_statuses):
-        failed_rows = sum(status == "failed" for status in executed_statuses)
-        passed_rows = sum(status == "passed" for status in executed_statuses)
+    elif counts["infrastructure_error"] > 0:
         execution_status = "failed"
-        execution_detail = f"{passed_rows}/{len(execution_rows)} test record(s) passed; {failed_rows} failed"
-    elif all(status == "passed" for status in executed_statuses):
-        execution_status = "passed"
-        execution_detail = f"{len(execution_rows)}/{len(execution_rows)} test record(s) passed"
+        execution_detail = f"{counts['passed']}/{len(execution_rows)} passed; {counts['infrastructure_error']} infrastructure error(s)"
+    elif counts["timeout"] > 0:
+        execution_status = "failed"
+        execution_detail = f"{counts['passed']}/{len(execution_rows)} passed; {counts['timeout']} timed out"
+    elif counts["failed"] > 0:
+        execution_status = "failed"
+        execution_detail = f"{counts['passed']}/{len(execution_rows)} test record(s) passed; {counts['failed']} failed"
+    elif counts["passed"] > 0 and counts["not_run"] == 0 and counts["skipped"] == 0:
+        if not baseline_required:
+            execution_status, execution_detail = "passed", f"{counts['passed']}/{len(execution_rows)} test record(s) passed"
+        elif not baseline_rows:
+            execution_status = "not_run"
+            execution_detail = "Reference tests executed, but baseline comparison evidence is missing; rerun with baseline capture enabled"
+        elif baseline_counts["infrastructure_error"] > 0:
+            execution_status = "failed"
+            execution_detail = f"Baseline run had {baseline_counts['infrastructure_error']} infrastructure error(s)"
+        elif baseline_counts["timeout"] > 0:
+            execution_status = "failed"
+            execution_detail = f"Baseline run had {baseline_counts['timeout']} timed out test(s)"
+        elif baseline_counts["failed"] == 0:
+            execution_status = "failed"
+            execution_detail = "Feature tests passed on the unfixed baseline, so they do not demonstrate the missing behaviour"
+        elif baseline_counts["failed"] > 0 and baseline_counts["not_run"] == 0 and baseline_counts["skipped"] == 0:
+            execution_status = "passed"
+            execution_detail = (
+                f"{counts['passed']}/{len(execution_rows)} reference test record(s) passed; "
+                f"{baseline_counts['failed']} feature test(s) failed on the baseline as expected"
+            )
+        else:
+            execution_status = "not_run"
+            execution_detail = "Baseline comparison is incomplete"
     else:
         execution_status, execution_detail = "not_run", "Reference test execution is incomplete"
-    execution_gate = result("reference_tests", GATES[6][1], execution_status, execution_detail)
 
-    if package and package.get("lint_status") == "passed" and package.get("execution_status") == "passed":
-        harbor_status, harbor_detail = "passed", "Harbor lint and execution both passed"
-    elif package and (package.get("lint_status") == "failed" or package.get("execution_status") == "failed"):
-        harbor_status, harbor_detail = "failed", "Harbor lint or execution failed"
+    started_at, finished_at, duration_ms = _timing(baseline_rows + execution_rows)
+    execution_gate = result(
+        "reference_tests", GATES[6][1], execution_status, execution_detail,
+        {
+            "reference": counts,
+            "baseline": baseline_counts,
+            "baseline_required": baseline_required,
+            "command": execute_command,
+            "logs": [
+                row.get("log_path")
+                for row in baseline_rows + execution_rows
+                if row.get("log_path")
+            ][:10],
+        },
+    )
+    execution_gate.update({
+        "command": execute_command,
+        "duration_ms": duration_ms or None,
+        "started_at": started_at,
+        "finished_at": finished_at,
+        "log_path": (execution_gate["evidence"]["logs"][0] if execution_gate["evidence"]["logs"] else None),
+    })
+
+    lint_status = (package or {}).get("lint_status", "not_run")
+    trial_status = (package or {}).get("execution_status", "not_run")
+    reward = (package or {}).get("reward")
+    if package and lint_status == "passed" and trial_status == "passed":
+        harbor_status = "passed"
+        harbor_detail = f"Harbor lint passed and the reference trial completed with reward {reward}"
+    elif package and (lint_status == "failed" or trial_status == "failed"):
+        harbor_status = "failed"
+        harbor_detail = f"Harbor lint={lint_status}, trial={trial_status}"
+    elif package and lint_status == "passed":
+        harbor_status = "not_run"
+        harbor_detail = "Harbor lint passed, but no completed trial with a verifier reward is recorded"
     else:
-        harbor_status, harbor_detail = "not_run", "Harbor package lint and execution evidence is unavailable"
-    harbor_gate = result("harbor_validation", GATES[7][1], harbor_status, harbor_detail)
+        harbor_status = "not_run"
+        harbor_detail = "Harbor package lint and execution evidence is unavailable"
+    harbor_gate = result(
+        "harbor_validation", GATES[7][1], harbor_status, harbor_detail,
+        {"lint_status": lint_status, "execution_status": trial_status, "reward": reward},
+    )
 
     items = [
         task_gate, artifact_gate, solution_gate, test_patch_gate,

@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from codeforge.config import load_settings
 from codeforge.execution import TestExecutionUnavailable as ExecutionUnavailable
 from codeforge.execution import _has_patch_content, _truncate_log, execute_reference_tests
+from codeforge.execution_service import TestExecutionService
 from codeforge.solutions import prepare_reference
+from codeforge.state import StateStore
 
 
 def git(root: Path, *args: str) -> str:
@@ -65,7 +69,11 @@ def test_reference_tests_execute_and_logs_are_persisted(tmp_path: Path) -> None:
     )
 
     assert result["status"] == "passed"
-    assert result["summary"] == {"total": 4, "passed": 4, "failed": 0}
+    assert result["summary"]["total"] == 4
+    assert result["summary"]["passed"] == 4
+    assert result["summary"]["failed"] == 0
+    assert result["summary"]["timeout"] == 0
+    assert result["summary"]["infrastructure_error"] == 0
     assert [row["status"] for row in result["tests"]["feature"]] == ["passed", "passed"]
     assert [row["status"] for row in result["tests"]["negative"]] == ["passed"]
     assert all(Path(row["log_path"]).is_file() for group in result["tests"].values() for row in group)
@@ -94,6 +102,39 @@ def test_log_truncation_enforces_utf8_byte_limit() -> None:
     clipped = _truncate_log("prefix🙂suffix", 7)
     assert len(clipped.encode("utf-8")) <= 7
     assert clipped.endswith("suffix")
+
+
+def test_baseline_capture_records_feature_baseline_and_reference(tmp_path: Path) -> None:
+    repository = tmp_path / "repository"
+    repository.mkdir()
+    facts = history(repository)
+    task = {
+        "id": "task_execution",
+        "repository_id": "demo",
+        "baseline_commit": facts["base"],
+        "evidence_commit": facts["evidence"],
+        "changed_files": ["src/pkg/maths.py"],
+        "test_files": ["tests/test_maths.py"],
+    }
+    artifacts = tmp_path / "generated"
+    reference = prepare_reference(repository, task, artifacts, tmp_path / "prepare-worktree")
+
+    result = execute_reference_tests(
+        repository_path=repository,
+        task=task,
+        reference=reference,
+        artifacts_root=artifacts,
+        worktree=tmp_path / "execute-worktree",
+        timeout_sec=30,
+        capture_baseline=True,
+    )
+
+    assert result["status"] == "passed"
+    assert result["summary"]["passed"] == 4
+    assert len(result["baseline_feature"]) == 2
+    assert all(row["status"] in {"passed", "failed"} for row in result["baseline_feature"])
+    # feature tests that encode the fixed behavior should fail on the unfixed baseline
+    assert any(row["status"] == "failed" for row in result["baseline_feature"])
 
 
 def test_execution_rejects_test_plan_above_configured_limit(tmp_path: Path) -> None:
@@ -127,3 +168,61 @@ def test_execution_rejects_test_plan_above_configured_limit(tmp_path: Path) -> N
             timeout_sec=30,
             max_tests=1,
         )
+
+
+def test_execution_service_persists_baseline_and_execution_metadata(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = load_settings()
+    app_settings = settings.app.model_copy(update={
+        "data_dir": str(tmp_path / "state"),
+        "generated_tasks_dir": str(tmp_path / "generated"),
+    })
+    scoped = settings.model_copy(update={
+        "app": app_settings,
+        "project_root": tmp_path,
+        "execution": settings.execution.model_copy(update={"allow_local_execution": True}),
+    })
+    store = StateStore(scoped.path("data_dir") / "pipeline.json")
+    store.update(lambda state: state.update({
+        "tasks": [{
+            "id": "task_demo",
+            "repository_id": "click",
+            "baseline_commit": "a" * 40,
+            "instruction": "Fix it.",
+            "acceptance_criteria": ["It works."],
+        }],
+        "references": {"task_demo": {"artifacts": {}, "tests": {}}},
+        "tests": {"task_demo": {"feature": [], "regression": [], "negative": []}},
+    }) or None)
+
+    fake_result = {
+        "task_id": "task_demo",
+        "status": "passed",
+        "execution_mode": "local_process",
+        "security_note": "not a sandbox",
+        "started_at": "2026-12-05T00:00:00Z",
+        "finished_at": "2026-12-05T00:00:02Z",
+        "summary": {"total": 1, "passed": 1, "failed": 0, "timeout": 0, "infrastructure_error": 0, "not_run": 0, "skipped": 0},
+        "tests": {
+            "feature": [{"id": "ft_one", "status": "passed"}],
+            "regression": [],
+            "negative": [],
+        },
+        "baseline_feature": [{"id": "ft_one", "status": "failed"}],
+    }
+    monkeypatch.setattr("codeforge.execution_service.execute_reference_tests", lambda **_kwargs: dict(fake_result))
+
+    class StubManager:
+        def entry_for_id(self, repository_id: str):
+            assert repository_id == "click"
+            return object()
+
+        def checkout(self, _entry):
+            return SimpleNamespace(path=tmp_path / "repository")
+
+    result = TestExecutionService(scoped, store, manager=StubManager()).run("task_demo")
+
+    saved = store.load()["tests"]["task_demo"]
+    assert result["status"] == "passed"
+    assert saved["baseline"][0]["status"] == "failed"
+    assert saved["execution"]["summary"]["passed"] == 1
+    assert store.load()["tasks"][0]["execution_status"] == "passed"

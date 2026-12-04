@@ -273,9 +273,15 @@ Response: `{ "items": [ ...task objects... ], "source": "pipeline" }`. Generatio
 
 `POST /api/tasks/{task_id}/execute` runs extracted feature, regression, and negative test entries in a disposable Git worktree and records per-test exit codes, durations, timestamps, and bounded log files. It updates `/api/tests/{task_id}` and `/api/validation/{task_id}`.
 
-Local execution is **disabled by default** because repository tests execute arbitrary Python code and this runner is not a security sandbox. To opt in for trusted repositories only, set `execution.allow_local_execution: true` in `config/settings.yaml` or set `CODEFORGE_ALLOW_LOCAL_EXECUTION=true`. Keep the API bound to localhost. Do not enable this for public deployments or untrusted repositories. A successful reference test run is only one validation gate and does not mark the task validated.
+When baseline capture is enabled, the identical feature-test targets run once on the unfixed baseline before the solution patch is applied. Baseline rows are stored separately under `tests[task_id].baseline` so a baseline failure cannot be mistaken for a reference failure. The execution metadata is stored under `tests[task_id].execution` (`status`, `execution_mode`, `started_at`, `finished_at`, `summary`, `security_note`).
 
-`409 test_execution_unavailable` means local execution is disabled or the reference has no runnable test plan. `404 task_not_found` means the task does not exist; `409 reference_not_found` means reference extraction has not run. Test failures are returned as result rows with `status: "failed"` and are not represented as API transport errors.
+Local execution is **disabled by default** because repository tests execute arbitrary Python code and this runner is not a security sandbox. To opt in for trusted repositories only, set `execution.allow_local_execution: true` in `config/settings.yaml` or set `CODEFORGE_ALLOW_LOCAL_EXECUTION=true`. Baseline capture is controlled by `execution.capture_baseline` (default `true`) or `CODEFORGE_CAPTURE_BASELINE`. Keep the API bound to localhost. Do not enable this for public deployments or untrusted repositories. A successful reference test run is only one validation gate and does not mark the task validated.
+
+Per-row statuses are `passed`, `failed`, `timeout`, `not_run`, `skipped`, and `infrastructure_error`. A timeout or environment failure is recorded as its own status and is never rewritten as an assertion failure. Tests skipped because the run budget was exhausted stay `not_run`. Only one local execution runs at a time; a concurrent request returns `409 test_execution_unavailable`.
+
+`409 test_execution_unavailable` also means local execution is disabled, another execution holds the lock, or the reference has no runnable test plan. `404 task_not_found` means the task does not exist; `409 reference_not_found` means reference extraction has not run. Test failures are returned as result rows with `status: "failed"` and are not represented as API transport errors.
+
+`GET /api/tasks/{task_id}/logs/{test_id}?phase=reference|baseline` returns the saved `text/plain` log for a row. `phase` defaults to `reference`. Baseline logs are only addressable with `phase=baseline`. Unknown rows, missing log files, and paths outside `generated_tasks/` return `404 log_not_found`; any other phase returns `400 invalid_phase`.
 
 ### Validation
 
@@ -307,7 +313,9 @@ Local execution is **disabled by default** because repository tests execute arbi
 
 The eight gates are `task_specification`, `reference_artifacts`, `solution_patch`, `test_patch`, `evidence_reconstruction`, `test_plan`, `reference_tests`, and `harbor_validation`. Missing evidence stays `not_run`; one failed gate makes the overall status `failed`; only eight passes make it `passed` and set the task to `validated`. `404 task_not_found` means the task does not exist.
 
-`GET /api/tests/{task_id}` returns the stored test plan with `feature`, `regression`, `negative`, `prepared_at`, and `source`.
+Gate 7 (`reference_tests`) requires both a complete, passing reference run and baseline evidence. A reference pass with no baseline rows stays `not_run`. If the extracted feature tests also pass on the unfixed baseline, the gate is `failed` because those tests do not demonstrate the missing behaviour. Baseline timeouts and infrastructure errors fail the gate; an incomplete baseline comparison stays `not_run`.
+
+`GET /api/tests/{task_id}` returns the stored test plan with `feature`, `regression`, `negative`, `baseline`, `execution`, `prepared_at`, and `source`. `baseline` and `execution` are absent until execution has recorded them.
 
 ### Harbor packages
 
@@ -345,7 +353,9 @@ The eight gates are `task_specification`, `reference_artifacts`, `solution_patch
 
 `GET /api/reports` returns stored report records. `POST /api/reports/{task_id}/generate` rebuilds the report body from current state. `GET /api/reports/{task_id}` returns that JSON body. `GET /api/reports/{task_id}/download?format=json|csv` returns the persisted JSON report (`json`, default) or a flattened CSV export (`csv`).
 
-Report bodies contain `report_schema_version`, `product`, `task_id`, `generated_at`, `status`, `task`, `repository`, `candidate`, `reference`, `tests`, `validation`, and `harbor_packages`. Missing tasks return `404 task_not_found`; a missing persisted file returns `404 report_not_found`.
+Report bodies contain `report_schema_version`, `product`, `task_id`, `generated_at`, `status`, `task`, `repository`, `candidate`, `reference`, `tests`, `execution_summary`, `validation`, and `harbor_packages`. Missing tasks return `404 task_not_found`; a missing persisted file returns `404 report_not_found`.
+
+`execution_summary` counts every status for `feature`, `regression`, `negative`, `baseline`, and `reference` (the combined reference groups). The CSV export includes report/task/repository fields, every execution-summary counter, each gate's status/detail/command/duration/failure reason, and one row per test with its status, failure reason, and duration for both reference and baseline phases.
 
 
 ### Local reference-test execution limits

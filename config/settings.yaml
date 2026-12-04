@@ -20,6 +20,7 @@ execution:
   max_files_per_repository: 4000
   allow_local_execution: false
   allow_harbor_execution: false
+  capture_baseline: true
 
 logging:
   level: INFO

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import threading
+
 from .config import Settings
 from .execution import TestExecutionUnavailable, execute_reference_tests
 from .repository import RepositoryManager
@@ -16,16 +18,28 @@ class ExecutionReferenceMissing(Exception):
 
 
 class TestExecutionService:
+    __test__ = False
+
     def __init__(self, settings: Settings, store: StateStore, manager: RepositoryManager | None = None):
         self.settings = settings
         self.store = store
         self.manager = manager or RepositoryManager(settings)
+        # Local runs share worktrees and the JSON state file, so one run at a time.
+        self._lock = threading.Lock()
 
     def run(self, task_id: str) -> dict:
         if not self.settings.execution.allow_local_execution:
             raise TestExecutionUnavailable(
                 "Local test execution is disabled. Enable execution.allow_local_execution only for trusted repositories."
             )
+        if not self._lock.acquire(blocking=False):
+            raise TestExecutionUnavailable("Another test execution is already running")
+        try:
+            return self._run_locked(task_id)
+        finally:
+            self._lock.release()
+
+    def _run_locked(self, task_id: str) -> dict:
         state = self.store.load()
         task = next((item for item in state["tasks"] if item.get("id") == task_id), None)
         if task is None:
@@ -46,10 +60,21 @@ class TestExecutionService:
             max_total_duration_sec=self.settings.execution.max_total_duration_sec,
             max_tests=self.settings.execution.max_tests,
             log_max_bytes=self.settings.execution.log_max_bytes,
+            capture_baseline=self.settings.execution.capture_baseline,
         )
 
+        baseline_rows = result.get("baseline_feature") or []
+
         def persist(current: dict) -> None:
-            current["tests"][task_id] = result["tests"]
+            tests_record = {**result["tests"]}
+            if baseline_rows:
+                tests_record["baseline"] = baseline_rows
+            tests_record["execution"] = {
+                key: result[key]
+                for key in ("status", "execution_mode", "started_at", "finished_at", "summary", "security_note")
+                if key in result
+            }
+            current["tests"][task_id] = tests_record
             current["validation"][task_id] = build_validation(current, task_id)["items"]
             for record in current["tasks"]:
                 if record.get("id") == task_id:

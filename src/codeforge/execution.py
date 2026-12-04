@@ -32,6 +32,7 @@ def execute_reference_tests(
     max_total_duration_sec: int = 1800,
     max_tests: int = 200,
     log_max_bytes: int = 200_000,
+    capture_baseline: bool = False,
 ) -> dict:
     """Run extracted reference tests in a disposable git worktree.
 
@@ -67,39 +68,27 @@ def execute_reference_tests(
     _remove_worktree(repository_path, worktree)
 
     results: dict[str, list[dict]] = {"feature": [], "regression": [], "negative": []}
+    baseline_results: list[dict] = []
     started = datetime.now(timezone.utc)
     budget_started = time.monotonic()
     try:
         run_git(["worktree", "add", "--detach", "--force", str(worktree), task["baseline_commit"]], repository_path)
-        run_git(["apply", "--whitespace=nowarn", str(solution_patch)], worktree)
-        if _has_patch_content(tests_patch):
-            run_git(["apply", "--whitespace=nowarn", str(tests_patch)], worktree)
 
-        for index, (group, item) in enumerate(planned, start=1):
+        def run_one(index: int, group: str, item: dict, prefix: str) -> dict:
             remaining_seconds = max_total_duration_sec - (time.monotonic() - budget_started)
             if remaining_seconds <= 0:
-                reason = f"Total test execution budget of {max_total_duration_sec} seconds was exhausted"
-                for skipped_index, (skipped_group, skipped_item) in enumerate(planned[index - 1 :], start=index):
-                    results[skipped_group].append(
-                        _result(skipped_item, "failed", 0, reason, None)
-                    )
-                break
+                return _result(item, "not_run", 0, f"Total test execution budget of {max_total_duration_sec} seconds was exhausted", None)
             test_timeout = min(float(timeout_sec), remaining_seconds)
             test_file = _safe_repo_path(item.get("file", ""))
             if not test_file:
-                result = _result(item, "failed", 0, "Test record has no safe repository-relative file path", None)
-                results[group].append(result)
-                continue
-
+                return _result(item, "failed", 0, "Test record has no safe repository-relative file path", None)
             name = item.get("name", "")
             if group == "regression":
                 target = test_file
             else:
                 if not isinstance(name, str) or not name.startswith("test_"):
-                    results[group].append(_result(item, "failed", 0, "Invalid extracted test function name", None))
-                    continue
+                    return _result(item, "failed", 0, "Invalid extracted test function name", None)
                 target = f"{test_file}::{name}"
-
             command = [sys.executable, "-m", "pytest", "-q", target]
             env = _test_environment(worktree)
             before = time.monotonic()
@@ -123,17 +112,35 @@ def execute_reference_tests(
             except subprocess.TimeoutExpired as exc:
                 duration_ms = int((time.monotonic() - before) * 1000)
                 output = _timeout_output(exc)
-                status, exit_code = "failed", None
+                status, exit_code = "timeout", None
                 failure = f"Test timed out after {test_timeout:.1f} seconds"
             except OSError as exc:
                 duration_ms = int((time.monotonic() - before) * 1000)
                 output = str(exc)
-                status, exit_code = "failed", None
+                status, exit_code = "infrastructure_error", None
                 failure = f"Could not start pytest: {exc}"
-
-            log_path = log_dir / f"{index:03d}-{group}-{_slug(name or test_file)}.log"
+            log_path = log_dir / f"{prefix}{index:03d}-{group}-{_slug(name or test_file)}.log"
             log_path.write_text(_truncate_log(output, log_max_bytes), encoding="utf-8")
-            results[group].append(_result(item, status, duration_ms, failure, exit_code, str(log_path)))
+            return _result(item, status, duration_ms, failure, exit_code, str(log_path))
+
+        if capture_baseline and _has_patch_content(tests_patch):
+            run_git(["apply", "--whitespace=nowarn", str(tests_patch)], worktree)
+            for index, item in enumerate(test_plan.get("feature", []), start=1):
+                baseline_results.append(run_one(index, "feature", item, "baseline-"))
+            # apply solution on top for reference phase
+            run_git(["apply", "--whitespace=nowarn", str(solution_patch)], worktree)
+        else:
+            run_git(["apply", "--whitespace=nowarn", str(solution_patch)], worktree)
+            if _has_patch_content(tests_patch):
+                run_git(["apply", "--whitespace=nowarn", str(tests_patch)], worktree)
+
+        for index, (group, item) in enumerate(planned, start=1):
+            row = run_one(index, group, item, "")
+            results[group].append(row)
+            if row["status"] == "not_run" and "budget" in (row.get("failure_reason") or "").lower():
+                for skipped_group, skipped_item in planned[index:]:
+                    results[skipped_group].append(_result(skipped_item, "not_run", 0, row["failure_reason"], None))
+                break
 
     except GitFailed as exc:
         raise TestExecutionError(str(exc)) from exc
@@ -141,26 +148,36 @@ def execute_reference_tests(
         _remove_worktree(repository_path, worktree)
 
     flat = [item for group in results.values() for item in group]
-    passed = sum(item["status"] == "passed" for item in flat)
-    failed = sum(item["status"] == "failed" for item in flat)
+    counts = {status: sum(item["status"] == status for item in flat) for status in ("passed", "failed", "timeout", "infrastructure_error", "not_run", "skipped")}
     finished = datetime.now(timezone.utc)
+    if counts["infrastructure_error"] > 0:
+        overall = "infrastructure_error"
+    elif counts["timeout"] > 0:
+        overall = "timeout"
+    elif counts["failed"] > 0:
+        overall = "failed"
+    elif counts["passed"] > 0 and counts["not_run"] == 0 and counts["skipped"] == 0:
+        overall = "passed"
+    else:
+        overall = "failed" if flat else "not_run"
     return {
         "task_id": task_id,
-        "status": "passed" if failed == 0 and passed > 0 else "failed",
+        "status": overall,
         "execution_mode": "local_process",
         "security_note": "Tests ran as local subprocesses; this is not a security sandbox.",
         "started_at": started.isoformat(),
         "finished_at": finished.isoformat(),
-        "summary": {"total": len(flat), "passed": passed, "failed": failed},
+        "summary": {"total": len(flat), **counts},
+        "baseline_feature": baseline_results,
         "tests": results,
         "validation": [{
             "id": "reference_test_execution",
             "title": "Extracted tests on reference implementation",
-            "status": "passed" if failed == 0 and passed > 0 else "failed",
+            "status": overall,
             "started_at": started.isoformat(),
             "finished_at": finished.isoformat(),
             "duration_ms": int((finished - started).total_seconds() * 1000),
-            "failure_reason": None if failed == 0 and passed > 0 else f"{failed} test item(s) failed",
+            "failure_reason": None if overall == "passed" else f"{overall}: {counts}",
         }],
     }
 

@@ -36,6 +36,7 @@ class ExecutionSettings(BaseModel):
     max_files_per_repository: int = Field(default=4000, gt=0)
     allow_local_execution: bool = False
     allow_harbor_execution: bool = False
+    capture_baseline: bool = True
 
 
 class LoggingSettings(BaseModel):
@@ -102,6 +103,7 @@ def load_settings(path: Path | None = None) -> Settings:
         ("execution", "log_max_bytes"): "CODEFORGE_TEST_LOG_MAX_BYTES",
         ("execution", "allow_local_execution"): "CODEFORGE_ALLOW_LOCAL_EXECUTION",
         ("execution", "allow_harbor_execution"): "CODEFORGE_ALLOW_HARBOR_EXECUTION",
+        ("execution", "capture_baseline"): "CODEFORGE_CAPTURE_BASELINE",
         ("harbor", "timeout_sec"): "CODEFORGE_HARBOR_TIMEOUT_SEC",
         ("logging", "level"): "CODEFORGE_LOG_LEVEL",
         ("logging", "json_output"): "CODEFORGE_JSON_LOGS",

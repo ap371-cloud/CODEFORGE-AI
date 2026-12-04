@@ -164,6 +164,9 @@ function badge(status, label) {
     not_generated: ["badge", "dot-muted"],
     not_analyzed: ["badge", "dot-muted"],
     unselected: ["badge", "dot-muted"],
+    skipped: ["badge-warning", "dot-warn"],
+    timeout: ["badge-warning", "dot-warn"],
+    infrastructure_error: ["badge-danger", "dot-danger"],
     sample: ["badge-warning", "dot-warn"],
     duplicate: ["badge-warning", "dot-warn"],
   };
@@ -206,7 +209,7 @@ async function api(path, options = {}) {
 }
 
 function emptyTests() {
-  return { feature: [], regression: [], negative: [] };
+  return { feature: [], regression: [], negative: [], baseline: [] };
 }
 
 async function load() {
@@ -559,10 +562,10 @@ function renderSolution() {
           <dl class="detail-grid">
             <div class="kv"><dt>Baseline commit</dt><dd class="mono">${esc(task?.baseline_commit || "not pinned")}</dd></div>
             <div class="kv"><dt>Prepared at</dt><dd class="mono">${esc(reference?.prepared_at || "not prepared")}</dd></div>
-            <div class="kv"><dt>Feature tests</dt><dd>${tests.feature.length} extracted · not run</dd></div>
-            <div class="kv"><dt>Regression tests</dt><dd>${tests.regression.length} extracted · not run</dd></div>
-            <div class="kv"><dt>Negative tests</dt><dd>${tests.negative.length} extracted · not run</dd></div>
-            <div class="kv"><dt>Execution evidence</dt><dd>${badge("not_run", "not executed")}</dd></div>
+            <div class="kv"><dt>Feature tests</dt><dd>${tests.feature.length} extracted ${badge(aggregateStatus(tests.feature))}</dd></div>
+            <div class="kv"><dt>Regression tests</dt><dd>${tests.regression.length} extracted ${badge(aggregateStatus(tests.regression))}</dd></div>
+            <div class="kv"><dt>Negative tests</dt><dd>${tests.negative.length} extracted ${badge(aggregateStatus(tests.negative))}</dd></div>
+            <div class="kv"><dt>Execution evidence</dt><dd>${badge(aggregateStatus([...(tests.feature || []), ...(tests.regression || []), ...(tests.negative || [])]))}</dd></div>
           </dl>
         </div></section>
         <section class="panel"><div class="panel-head"><div><h3>Files changed</h3><p>Repository-relative paths only</p></div></div><div class="panel-body">${changed.length ? `<ul class="list">${changed.map((file) => `<li class="mono">${esc(file)}</li>`).join("")}</ul>` : emptyState("No files changed", "The reference patch is created in an isolated working copy.")}</div></section>
@@ -570,33 +573,62 @@ function renderSolution() {
     </div>`;
 }
 
-function testRows() {
-  const rows = state.data?.tests?.[state.testTab] || [];
-  if (!rows.length) return `<tr><td colspan="4">${emptyState("No tests recorded", "Test generation has not produced this category yet.")}</td></tr>`;
-  return rows.map((test) => `<tr><td class="mono">${esc(test.id)}</td><td class="primary-cell">${esc(test.name)}</td><td>${esc(test.expected)}</td><td>${badge(test.status || "not_run")}</td></tr>`).join("");
+function aggregateStatus(rows) {
+  if (!rows.length) return "not_run";
+  if (rows.some((row) => row.status === "infrastructure_error")) return "infrastructure_error";
+  if (rows.some((row) => row.status === "timeout")) return "timeout";
+  if (rows.some((row) => row.status === "failed")) return "failed";
+  if (rows.every((row) => row.status === "passed")) return "passed";
+  return "not_run";
+}
+
+function testRows(rows = state.data?.tests?.[state.testTab] || [], phase = "reference") {
+  if (!rows.length) return `<tr><td colspan="5">${emptyState("No tests recorded", "Test generation has not produced this category yet.")}</td></tr>`;
+  return rows.map((test) => {
+    const label = test.name || test.file || test.id;
+    const failure = test.failure_reason ? ` <span class="muted small">${esc(test.failure_reason)}</span>` : "";
+    const log = test.log_path
+      ? `<a class="mono" href="/api/tasks/${encodeURIComponent(state.taskId)}/logs/${encodeURIComponent(test.id)}?phase=${phase}" target="_blank" rel="noopener">log</a>`
+      : `<span class="muted small">none</span>`;
+    return `<tr><td class="mono">${esc(test.id)}</td><td class="primary-cell">${esc(label)}${failure}</td><td>${esc(test.expected)}</td><td>${badge(test.status || "not_run")}</td><td>${log}</td></tr>`;
+  }).join("");
 }
 
 function renderTests() {
   const tabs = [["feature", "Feature tests"], ["regression", "Regression tests"], ["negative", "Negative / boundary"]];
   const reference = currentReference();
+  const task = currentTask();
   const demo = Boolean(window.CODEFORGE_DEMO);
-  const canExtract = !demo && Boolean(state.meta?.capabilities?.reference_solutions) && Boolean(currentTask());
+  const executionEnabled = Boolean(state.meta?.capabilities?.local_test_execution_enabled);
+  const canExtract = !demo && Boolean(state.meta?.capabilities?.reference_solutions) && Boolean(task);
   const extractButton = canExtract
     ? `<button class="btn btn-primary" data-action="extract-reference" ${state.referenceLoading ? "disabled aria-disabled=true" : ""}>${icon("arrow")}${state.referenceLoading ? "Extracting…" : "Extract reference"}</button>`
     : "";
   const sourceNote = reference
     ? `Test plan extracted from the evidence diff at ${esc(reference.prepared_at)}. Execution statuses below are updated only after a run.`
     : "Tests appear after the reference solution is extracted. No execution is claimed before that.";
-  const runButton = currentTask()
-    ? `<button class="btn" data-action="execute-tests" ${state.meta?.capabilities?.local_test_execution_enabled ? "" : "disabled title='Local execution is disabled in config'"}>Run local tests</button><button class="btn" data-action="run-validation">Run validation</button>`
+  const executionNote = executionEnabled
+    ? ""
+    : `<div class="callout">${icon("warning")}<span><strong>Local execution is disabled.</strong> Set <code>execution.allow_local_execution: true</code> (or <code>CODEFORGE_ALLOW_LOCAL_EXECUTION=true</code>) only for repositories you trust.</span></div>`;
+  const activeRows = state.data?.tests?.[state.testTab] || [];
+  const baselineRows = state.data?.tests?.baseline || [];
+  const baselinePanel = baselineRows.length
+    ? `<section class="panel">
+        <div class="panel-head"><div><h3>Baseline comparison</h3><p>Feature tests on the unfixed baseline, before the reference patch</p></div>${badge(aggregateStatus(baselineRows))}</div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Test ID</th><th>Behaviour checked</th><th>Expected result</th><th>Baseline run</th><th>Evidence</th></tr></thead><tbody>${testRows(baselineRows, "baseline")}</tbody></table></div>
+      </section>`
+    : "";
+  const runButton = task
+    ? `<button class="btn" data-action="execute-tests" ${executionEnabled ? "" : "disabled title='Local execution is disabled in config'"}>Run local tests</button><button class="btn" data-action="run-validation">Run validation</button>`
     : "";
   return `${pageHead("Test Management", "Tests assert behaviour. File-existence checks alone are not accepted as evidence.", `${taskPicker()}${extractButton}${runButton}`)}
     <section class="panel">
       <div class="tabs" role="tablist" aria-label="Test categories">${tabs.map(([key, label]) => `<button class="tab" role="tab" aria-selected="${state.testTab === key}" data-action="tab" data-tab="${key}">${label}</button>`).join("")}</div>
-      <div class="panel-body"><p class="muted small">${sourceNote}</p></div>
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>Test ID</th><th>Behaviour checked</th><th>Expected result</th><th>Last run</th></tr></thead><tbody>${testRows()}</tbody></table></div>
+      <div class="panel-body"><p class="muted small">${sourceNote}</p><p class="muted small">Reference execution: ${badge(aggregateStatus(activeRows))}</p>${executionNote}</div>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Test ID</th><th>Behaviour checked</th><th>Expected result</th><th>Last run</th><th>Evidence</th></tr></thead><tbody>${testRows()}</tbody></table></div>
       <div class="panel-body"><div class="callout">${icon("warning")}<span>Execution results are written by the validation engine. A test that has not run never displays as passing.</span></div></div>
-    </section>`;
+    </section>
+    ${baselinePanel}`;
 }
 
 function renderHarbor() {
@@ -822,7 +854,11 @@ async function handleAction(event) {
       try {
         const result = await api("/api/tasks/" + encodeURIComponent(task.id) + "/execute", { method: "POST" });
         await loadTaskDetails(task.id); state.data.tasks = await api("/api/tasks"); state.data.reports = await api("/api/reports");
-        setMessage("Local execution " + result.status + ": " + result.summary.passed + "/" + result.summary.total + " passed", result.status === "passed" ? "ok" : "error");
+        const summary = result.summary || {};
+        const baselineRows = result.baseline_feature || [];
+        const baselineFailures = baselineRows.filter((row) => row.status === "failed").length;
+        const baselineNote = baselineRows.length ? `; baseline failures ${baselineFailures}/${baselineRows.length}` : "; baseline not captured";
+        setMessage("Local execution " + result.status + ": " + (summary.passed || 0) + "/" + (summary.total || 0) + " passed" + baselineNote, result.status === "passed" ? "ok" : "error");
       } catch (error) { setMessage("Test execution failed: " + error.message, "error"); }
       render(); break;
     }

@@ -1,10 +1,10 @@
 # Development Status
 
-Last updated: Phase 8–10 complete within Windows-only constraints — 2026-12-04
+Last updated: baseline-vs-reference execution and validation accuracy pass - 2026-12-05
 
 ## Current milestone
 
-All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. All 25 Harbor v0.25.0 packages were generated and linted successfully: 25 passed, 0 findings. Actual Harbor trial execution is still blocked because this Windows-only environment has no usable Docker daemon, so no trial run or reward is claimed and no task is marked fully validated.
+All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. All 25 Harbor v0.25.0 packages were generated and linted successfully: 25 passed, 0 findings. Baseline-vs-reference execution now runs feature tests on both trees: 3 tasks executed, 10 reference rows passed, and 7 baseline rows captured. One task (`task_34e513b402`) is correctly failed by the reference-test gate because its extracted feature tests also pass on the baseline. Actual Harbor trial execution is still blocked because this Windows-only environment has no usable Docker daemon, so no trial run or reward is claimed and no task is marked fully validated.
 
 ## Modules
 
@@ -19,8 +19,8 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 | Repository analyzer | Complete | AST structure, source/test discovery, dependency metadata |
 | Feature discovery | Complete | History mining, structural checks, duplicate handling |
 | Task generator | Complete | Deterministic requirements and acceptance criteria from evidence diffs |
-| Reference solution + tests | Implemented | Extracted patches, bounded local runner behind explicit opt-in; Harbor reference trial runs in Docker when enabled |
-| Validation engine | Implemented | Evidence-backed eight-gate snapshot; extracted-but-unrun test records remain not_run |
+| Reference solution + tests | Implemented, baseline-compared | Extracted patches, bounded local runner behind explicit opt-in, optional baseline feature run; Harbor reference trial runs in Docker when enabled |
+| Validation engine | Implemented | Evidence-backed eight-gate snapshot; baseline-vs-reference comparison required for gate 7; extracted-but-unrun test records remain not_run |
 | Harbor v0.25.0 integration | Implemented, lint-verified | 25/25 packages generated; 25/25 passed Harbor lint with 0 findings. Docker-backed trial execution is not run in this Windows-only environment |
 | Reporting | Implemented | Per-task JSON report persistence and exact JSON export from the frontend |
 | E2E / docs | Complete | Full test suite, live frontend verification, and pipeline docs reconciled |
@@ -93,8 +93,11 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 
 ## Phase 8–10 implementation
 
-- Local reference-test execution is implemented in `execution.py` and `execution_service.py`; it is disabled by default, uses a disposable worktree, isolates environment variables, and enforces time/log/test budgets.
-- `validation.py` produces the eight-gate evidence snapshot. Missing evidence stays `not_run`; only a complete pass can mark a task `validated`.
+- Local reference-test execution is implemented in `execution.py` and `execution_service.py`; it is disabled by default, uses a disposable worktree, isolates environment variables, and enforces time/log/test budgets. Baseline capture is enabled by default and records feature-test outcomes before applying the solution.
+- Real local opt-in execution sample with baseline comparison: `task_f67c2bb6c2` reference 2/2 passed, baseline 1 failure; `task_c4dd0cd968` reference 4/4 passed, baseline 1 failure; `task_34e513b402` reference 4/4 passed, baseline 3/3 passed and is correctly rejected by gate 7.
+- Execution results use `passed`, `failed`, `timeout`, `not_run`, `skipped`, and `infrastructure_error`. Budget-exhausted tests remain `not_run` instead of being reported as failures.
+- `validation.py` produces the eight-gate evidence snapshot. Gate 7 requires a passed reference run plus baseline evidence showing that feature tests fail on the unfixed tree. Missing evidence stays `not_run`; only a complete pass can mark a task `validated`.
+- Saved logs are exposed through `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference|baseline`, restricted to the generated-tasks directory.
 - `harbor.py` generates Harbor v0.25.0 task trees, runs version-gated lint when the CLI is available, and requires explicit opt-in plus Docker for execution. A zero CLI exit code alone is not treated as a successful trial.
 - Generated verifier configs use `environment_mode = "separate"`, and Dockerfiles install exact `pytest==9.0.2`.
 - Real package run: 25/25 packages generated under `generated_tasks/<task_id>/harbor_task`; Harbor CLI `0.25.0` lint passed all 25 with 0 findings.
@@ -122,7 +125,7 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 
 ## Latest successful verification
 
-- `python -m pytest -q` → 64 passed, 1 third-party deprecation warning.
+- `python -m pytest -q` -> 73 passed, 1 third-party deprecation warning.
 - `python -m codeforge.main sync click` → pinned SHA above, real directory and module counts.
 - `python -m codeforge.main discover click --limit 25` → 529 commits scanned, 25 accepted, 1 duplicate; skip breakdown recorded in `docs/DISCOVERY.md`.
 - `python -m codeforge.main generate click` → 25 tasks, all `generated`; 15 use the hunk-owner fallback where the diff changes no definition.

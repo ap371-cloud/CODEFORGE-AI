@@ -45,6 +45,7 @@ def test_validation_requires_harbor_and_reference_execution_to_pass(tmp_path: Pa
         "feature": [{"id": "ft_one", "status": "passed"}],
         "regression": [],
         "negative": [],
+        "baseline": [{"id": "ft_one", "status": "failed"}],
     }
     snapshot = build_validation(
         {
@@ -62,6 +63,109 @@ def test_validation_requires_harbor_and_reference_execution_to_pass(tmp_path: Pa
     assert snapshot["items"][4]["status"] == "passed"
     assert snapshot["items"][6]["status"] == "passed"
     assert snapshot["items"][7]["status"] == "not_run"
+
+
+def test_reference_execution_without_baseline_evidence_stays_not_run() -> None:
+    snapshot = build_validation(
+        {
+            "tasks": [task_record()],
+            "references": {},
+            "tests": {
+                "task_demo": {
+                    "feature": [{"id": "ft_one", "status": "passed"}],
+                    "regression": [],
+                    "negative": [],
+                }
+            },
+            "harbor_packages": [],
+        },
+        "task_demo",
+    )
+
+    assert snapshot["items"][6]["status"] == "not_run"
+    assert "baseline comparison evidence is missing" in snapshot["items"][6]["detail"]
+    assert "feature" in snapshot["items"][6]["evidence"]["command"]
+
+
+def test_baseline_all_passed_fails_reference_execution_gate() -> None:
+    snapshot = build_validation(
+        {
+            "tasks": [task_record()],
+            "references": {},
+            "tests": {
+                "task_demo": {
+                    "feature": [{"id": "ft_one", "status": "passed"}],
+                    "regression": [],
+                    "negative": [],
+                    "baseline": [{"id": "ft_one", "status": "passed"}],
+                }
+            },
+            "harbor_packages": [],
+        },
+        "task_demo",
+    )
+
+    assert snapshot["items"][6]["status"] == "failed"
+    assert "do not demonstrate the missing behaviour" in snapshot["items"][6]["detail"]
+
+
+def test_baseline_infrastructure_error_fails_reference_execution_gate() -> None:
+    snapshot = build_validation(
+        {
+            "tasks": [task_record()],
+            "references": {},
+            "tests": {
+                "task_demo": {
+                    "feature": [{"id": "ft_one", "status": "passed"}],
+                    "regression": [],
+                    "negative": [],
+                    "baseline": [{"id": "ft_one", "status": "infrastructure_error"}],
+                }
+            },
+            "harbor_packages": [],
+        },
+        "task_demo",
+    )
+
+    assert snapshot["items"][6]["status"] == "failed"
+    assert "infrastructure error" in snapshot["items"][6]["detail"]
+
+
+def test_baseline_timeout_fails_reference_execution_gate() -> None:
+    snapshot = build_validation(
+        {
+            "tasks": [task_record()],
+            "references": {},
+            "tests": {
+                "task_demo": {
+                    "feature": [{"id": "ft_one", "status": "passed"}],
+                    "regression": [],
+                    "negative": [],
+                    "baseline": [{"id": "ft_one", "status": "timeout"}],
+                }
+            },
+            "harbor_packages": [],
+        },
+        "task_demo",
+    )
+
+    assert snapshot["items"][6]["status"] == "failed"
+    assert "timed out" in snapshot["items"][6]["detail"]
+
+
+def test_harbor_lint_alone_is_not_a_completed_trial() -> None:
+    snapshot = build_validation(
+        {
+            "tasks": [task_record()],
+            "references": {},
+            "tests": {},
+            "harbor_packages": [{"task_id": "task_demo", "lint_status": "passed", "execution_status": "not_run", "reward": None}],
+        },
+        "task_demo",
+    )
+
+    assert snapshot["items"][7]["status"] == "not_run"
+    assert "no completed trial" in snapshot["items"][7]["detail"]
 
 
 def test_extracted_but_unrun_tests_remain_not_run() -> None:
