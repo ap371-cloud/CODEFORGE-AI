@@ -1,0 +1,144 @@
+diff --git a/tests/test_arguments.py b/tests/test_arguments.py
+index 75f7288..5921905 100644
+--- a/tests/test_arguments.py
++++ b/tests/test_arguments.py
+@@ -862,6 +862,36 @@ def test_deprecated_usage_help_record_without_help(runner):
+     assert "(DEPRECATED)" in result.output
+ 
+ 
++@pytest.mark.parametrize(
++    ("kwargs", "expected_spec", "expected_help_spec"),
++    [
++        ({}, "FILENAME", "FILENAME"),
++        ({"required": False}, "FILENAME", "[FILENAME]"),
++        ({"nargs": -1}, "FILENAME", "[FILENAME]..."),
++        ({"metavar": "<file>"}, "<file>", "<file>"),
++    ],
++)
++def test_spec_and_help_spec(kwargs, expected_spec, expected_help_spec):
++    """The spec names the argument, while the help spec decorates it with the
++    optionality and repetition markers shown on the help page.
++    """
++    arg = click.Argument(["filename"], **kwargs)
++    ctx = click.Context(click.Command("cli"))
++    assert arg.spec == expected_spec
++    assert arg.get_help_spec(ctx) == expected_help_spec
++
++
++@pytest.mark.parametrize("help_text", [None, "path to the file"])
++def test_help_spec_matches_help_record(help_text):
++    """The help spec is the left column of the argument's help record, whether
++    or not the argument documents itself.
++    """
++    arg = click.Argument(["filename"], help=help_text)
++    ctx = click.Context(click.Command("cli"))
++    assert arg.get_help_spec(ctx) == "FILENAME"
++    assert arg.get_help_record(ctx)[0] == arg.get_help_spec(ctx)
++
++
+ @pytest.mark.parametrize(
+     ("deprecated", "expected"),
+     [(True, "(DEPRECATED)"), ("USE B INSTEAD", "(DEPRECATED: USE B INSTEAD)")],
+diff --git a/tests/test_deprecations.py b/tests/test_deprecations.py
+index 49e709a..231dd61 100644
+--- a/tests/test_deprecations.py
++++ b/tests/test_deprecations.py
+@@ -68,6 +68,42 @@ def test_context_protected_args_deprecated():
+         assert ctx.protected_args == []
+ 
+ 
++@pytest.mark.parametrize(
++    ("param", "expected"),
++    [
++        (click.Option(["-t", "--times"]), "--times"),
++        (click.Argument(["filename"]), "FILENAME"),
++    ],
++    ids=["option", "argument"],
++)
++def test_parameter_human_readable_name_deprecated(param, expected):
++    with pytest.warns(DeprecationWarning, match="human_readable_name"):
++        assert param.human_readable_name == expected
++
++    assert param.spec == expected
++
++
++@pytest.mark.parametrize("base", [click.Parameter, click.Option, click.Argument])
++def test_parameter_human_readable_name_override_deprecated(base):
++    """Click reads ``spec``, so an override of the old property has no effect."""
++    with pytest.warns(DeprecationWarning, match="Override 'spec' instead"):
++
++        class Custom(base):  # type: ignore[misc, valid-type]
++            @property
++            def human_readable_name(self) -> str:
++                return "custom"
++
++
++@pytest.mark.parametrize("base", [click.Parameter, click.Option, click.Argument])
++def test_parameter_subclass_without_override_is_silent(base):
++    """The warning names a subclass that overrides the property, and no other."""
++    with warnings.catch_warnings():
++        warnings.simplefilter("error", DeprecationWarning)
++
++        class Custom(base):  # type: ignore[misc, valid-type]
++            pass
++
++
+ def test_isolated_filesystem_deprecated(runner):
+     with pytest.warns(DeprecationWarning, match="isolated_filesystem"):
+         with runner.isolated_filesystem():
+diff --git a/tests/test_options.py b/tests/test_options.py
+index 472ec1c..3434ce6 100644
+--- a/tests/test_options.py
++++ b/tests/test_options.py
+@@ -17,6 +17,7 @@ import click
+ from click import Option
+ from click import UNPROCESSED
+ from click._utils import UNSET
++from click.parser import _split_opt
+ from click.testing import CliRunner
+ 
+ 
+@@ -98,6 +99,34 @@ def test_help_spec(param_decls, kwargs, hidden, expected):
+         assert opt.get_help_record(ctx)[0] == expected
+ 
+ 
++@pytest.mark.parametrize(
++    ("param_decls", "expected_spec", "expected_name"),
++    [
++        (["-t", "--times"], "--times", "times"),
++        (["--times", "-t"], "--times", "times"),
++        (["-t"], "-t", "t"),
++        (["-t", "--times", "--repeat"], "--times", "times"),
++        (["--color/--no-color"], "--color", "color"),
++        (["/debug;/no-debug"], "/debug", "debug"),
++    ],
++)
++def test_spec(param_decls, expected_spec, expected_name):
++    """The spec is the declaration the name was derived from, so the longest
++    prefix wins over declaration order.
++    """
++    opt = click.Option(param_decls)
++    assert opt.spec == expected_spec
++    assert opt.name == expected_name
++    assert _split_opt(opt.spec)[1].replace("-", "_").lower() == opt.name
++
++
++def test_spec_with_explicit_name():
++    """An explicit name declaration leaves the spec to the remaining flags."""
++    opt = click.Option(["--times", "repeat_count"])
++    assert opt.spec == "--times"
++    assert opt.name == "repeat_count"
++
++
+ @pytest.mark.parametrize("deprecated", [True, "USE B INSTEAD"])
+ def test_deprecated_warning(runner, deprecated):
+     @click.command()
+@@ -114,7 +143,7 @@ def test_deprecated_warning(runner, deprecated):
+ 
+     result = runner.invoke(cli, ["--my-option", "hello"])
+     assert result.exit_code == 0, result.output
+-    assert "option 'my_option' is deprecated" in result.output
++    assert "option '--my-option' is deprecated" in result.output
+ 
+     if isinstance(deprecated, str):
+         assert deprecated in result.output

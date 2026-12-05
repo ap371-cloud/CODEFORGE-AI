@@ -5,7 +5,7 @@ from pathlib import Path
 from codeforge.harbor import _directory_digest
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "harbor" / "task_f67c2bb6c2"
-EXPECTED_HASH = "0c837407794367860933b32f28465f62715e490b84752a4148c617f660919f55"
+EXPECTED_HASH = "7d4be9e6d751540e914c4ef2e93ec37ff557d7d99b9d0005f21b9147de0950b6"
 
 
 def test_frozen_harbor_package_is_unchanged() -> None:

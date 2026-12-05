@@ -1,1 +1,2 @@
 tests/fixtures/harbor/** -text
+tests/fixtures/matrix/** -text

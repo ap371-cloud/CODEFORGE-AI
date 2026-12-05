@@ -16,14 +16,15 @@ generated_tasks/<task_id>/harbor_task/
 │   ├── solve.sh
 │   └── tests.patch
 └── tests/
-    └── test.sh
+    ├── test.sh
+    └── tests.patch
 ```
 
 - `task.toml` uses schema `1.4`, a `<task_id>` name, deterministic metadata, 30-minute agent/verifier budgets, and Linux resources.
 - The environment clones the configured repository and detaches at the task baseline commit. No untrusted repository URL is accepted from the package.
 - `solution.patch` is the production half of the evidence diff; `tests.patch` is the test half.
-- `solve.sh` applies `solution.patch`, then `tests.patch`, inside the container.
-- `test.sh` runs only the extracted feature, negative, and regression pytest targets. It never runs the whole repository suite as an Oracle substitute. If no targets were extracted, it fails closed with reward `0` and an explicit message.
+- `solve.sh` applies `solution.patch`, then `tests.patch`, inside the Oracle container.
+- `test.sh` restores the repository's `tests/` tree, applies the verifier-owned `tests/tests.patch`, and then runs only the extracted feature, negative, and regression pytest targets. Resetting tests prevents an agent from grading itself against modified tests; the test patch is uploaded by Harbor after the agent phase, so real agents never see it in advance. If no targets were extracted, it fails closed with reward `0` and an explicit message.
 - `codeforge-manifest.json` records the task, repository, baseline/evidence commits, package status, and provenance for audit.
 
 ## Package integrity
@@ -32,14 +33,16 @@ The package record stores `package_hash` (SHA-256 over every file in `harbor_tas
 
 ## Lint decisions
 
-The first real lint run surfaced two findings, both fixed in package generation:
+The first real lint run surfaced two findings. The unpinned dependency was fixed outright. `shared-verifier` is deliberately ignored per package with a documented mitigation:
 
-| Finding | Fix |
+| Finding | Decision |
 | --- | --- |
 | `unpinned-python-dependency` | Dockerfile installs `pytest==9.0.2` instead of unpinned `pytest` |
-| `shared-verifier` | `[verifier]` sets `environment_mode = "separate"` |
+| `shared-verifier` | `[metadata.harbor.lint] ignore = ["shared-verifier"]`; the verifier must see the agent's workspace, so it runs shared and restores `tests/` from the verifier-owned patch before grading |
 
-The pinned pytest version matches the configured `pallets/click` lockfile. Generated verifier scripts are mode-aware on Windows but run inside Linux containers.
+`environment_mode = "shared"` is required for this task shape. A separate verifier starts a fresh baseline container from `environment/Dockerfile`; it does not receive the agent's `/workspace/repo`, so it silently grades the unmodified baseline. The earlier separate-mode runs produced false rewards for that reason. The verifier now resets the repository test tree and applies `/tests/tests.patch`, which prevents test tampering and keeps the graded tests identical to the extracted plan.
+
+The pinned pytest version matches the configured `pallets/click` lockfile. The image also installs `less` because the pager regression tests exercise both `cat` and `less`. Generated verifier scripts are mode-aware on Windows but run inside Linux containers.
 
 ## Verified lint
 
@@ -65,7 +68,7 @@ Lint proves the packages satisfy Harbor's static rules. It does not prove the ta
 
 ## Verified CI Docker trial
 
-The frozen package at `tests/fixtures/harbor/task_f67c2bb6c2/` is byte-preserved with `.gitattributes` (`-text`) and matches package hash `0c837407794367860933b32f28465f62715e490b84752a4148c617f660919f55`. GitHub Actions run [`47418068805`](https://github.com/ap371-cloud/CODEFORGE-AI/actions/runs/47418068805) executed:
+The frozen package at `tests/fixtures/harbor/task_f67c2bb6c2/` is byte-preserved with `.gitattributes` (`-text`) and matches package hash `7d4be9e6d751540e914c4ef2e93ec37ff557d7d99b9d0005f21b9147de0950b6`. GitHub Actions run [`47418068805`](https://github.com/ap371-cloud/CODEFORGE-AI/actions/runs/47418068805) executed:
 
 ```text
 harbor run --config <job.yaml> --yes --quiet

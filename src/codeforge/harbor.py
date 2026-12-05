@@ -160,6 +160,9 @@ class HarborService:
             (temporary / "solution" / "tests.patch").write_bytes(
                 tests_patch.read_bytes()
             )
+            (temporary / "tests" / "tests.patch").write_bytes(
+                tests_patch.read_bytes()
+            )
             solve = temporary / "solution" / "solve.sh"
             solve.write_text(
                 "#!/bin/sh\n"
@@ -189,6 +192,11 @@ class HarborService:
                 "mkdir -p /logs/verifier\n"
                 "echo 0 > /logs/verifier/reward.txt\n"
                 "cd /workspace/repo\n"
+                "git checkout -- tests 2>/dev/null || true\n"
+                "if [ -d tests ]; then git clean -fdxq tests; fi\n"
+                "if [ -f /tests/tests.patch ] && grep -q '^diff --git ' /tests/tests.patch; then\n"
+                "  git apply --whitespace=nowarn /tests/tests.patch\n"
+                "fi\n"
                 "if python -m pip install --no-cache-dir -e .; then\n"
                 "  "
                 + run_tests
@@ -473,7 +481,9 @@ class HarborService:
             '[metadata]\n'
             f'difficulty = {json.dumps(difficulty)}\n'
             f'category = {json.dumps(category)}\n\n'
-            '[verifier]\ntimeout_sec = 1800.0\nenvironment_mode = "separate"\n\n'
+            '[metadata.harbor.lint]\n'
+            'ignore = ["shared-verifier"]\n\n'
+            '[verifier]\ntimeout_sec = 1800.0\nenvironment_mode = "shared"\n\n'
             '[agent]\ntimeout_sec = 1800.0\n\n'
             '[environment]\nos = "linux"\nbuild_timeout_sec = 900.0\n'
             'cpus = 2\nmemory_mb = 4096\nstorage_mb = 10240\n'
@@ -492,7 +502,7 @@ class HarborService:
         return (
             "FROM python:3.12-slim\n"
             "ENV DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1 PIP_DISABLE_PIP_VERSION_CHECK=1\n"
-            "RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates "
+            "RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates less "
             "&& rm -rf /var/lib/apt/lists/*\n"
             "RUN git clone --quiet " + shlex.quote(repository_url) + " /workspace/repo "
             "&& git -C /workspace/repo checkout --quiet --detach "

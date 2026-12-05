@@ -10,9 +10,12 @@ keywords = ["codeforge-ai", "reference-task", "repository-history"]
 difficulty = "hard"
 category = "help-output"
 
+[metadata.harbor.lint]
+ignore = ["shared-verifier"]
+
 [verifier]
 timeout_sec = 1800.0
-environment_mode = "separate"
+environment_mode = "shared"
 
 [agent]
 timeout_sec = 1800.0

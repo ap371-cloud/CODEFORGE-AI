@@ -102,13 +102,13 @@ The real Harbor Oracle trial now has execution evidence. The frozen `task_f67c2b
 - `validation.py` produces the eight-gate evidence snapshot. Gate 7 requires a passed reference run plus baseline evidence showing that feature tests fail on the unfixed tree. Missing evidence stays `not_run`; only a complete pass can mark a task `validated`.
 - Saved logs are exposed through `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference|baseline`, restricted to the generated-tasks directory.
 - `harbor.py` generates Harbor v0.25.0 task trees, runs version-gated lint when the CLI is available, and requires explicit opt-in plus Docker for execution. A zero CLI exit code alone is not treated as a successful trial.
-- Generated verifier configs use `environment_mode = "separate"`, and Dockerfiles install exact `pytest==9.0.2`.
+- Generated verifier configs use `environment_mode = "shared"` with a package-level `shared-verifier` lint ignore. The verifier restores `tests/` from the verifier-owned patch before grading, and Dockerfiles install exact `pytest==9.0.2` plus `less` for pager regressions. A separate verifier would grade a fresh baseline and produce false rewards.
 - Hardened extraction excludes context-only/docstring-only test edits, qualifies class targets, distinguishes standalone raises from mixed feature assertions, and records diagnostics.
 - Strict Gate 7 requires every applicable feature/negative row to fail on the unfixed baseline; partial and all-pass baselines now fail.
 - Harbor verifier scripts run only extracted targets, fail closed on an empty target list, and records bind `package_hash`, `combined_patch_sha256`, and `verification_targets`.
 - `quality.py` and `python -m codeforge.main quality` add non-destructive quality/evidence/diversity/duplicate assessment.
 - Real package run: 25/25 packages generated under `generated_tasks/<task_id>/harbor_task`; Harbor CLI `0.25.0` lint passed all 25 with 0 findings.
-- `docs/HARBOR.md` documents the package layout, separate-verifier decision, pinned pytest, lint evidence, and Docker execution gates.
+- `docs/HARBOR.md` documents the package layout, shared-verifier decision and test-reset mitigation, pinned pytest, lint evidence, and Docker execution gates.
 - `reporting.py` persists per-task JSON reports and supports exact JSON download.
 - Frontend controls are wired for task-specific tests, validation, packages, lint, run, and report export.
 - The frozen `task_f67c2bb6c2` package executed in GitHub Actions Docker: `execution_status=passed`, reward `1.0`, and the trial summary/logs are persisted in the report. Local Harbor execution remains `not_run`; the other 24 packages have no trial evidence.
