@@ -130,6 +130,12 @@ diff --git a/tests/test_utils/test_echo_via_pager.py b/tests/test_utils/test_ech
 index 7ad63a2..77cb64c 100644
 --- a/tests/test_utils/test_echo_via_pager.py
 +++ b/tests/test_utils/test_echo_via_pager.py
+@@ -9,4 +9,5 @@
+ import pytest
+ 
+ import click
++import click._termui_impl
+ from click._compat import WIN
 @@ -197,20 +197,20 @@ def test_echo_via_pager_yields_before_exception(monkeypatch, tmp_path):
  
      The pager file content is intentionally NOT asserted: pipe-drain timing

@@ -5,8 +5,8 @@
   "baseline_commit": "cbd7a4109da16ce58f54c2a618b4c986e3041fcf",
   "evidence_commit": "bc32a92cd2ae77afb2352f79ebdf00997f35d333",
   "solution_patch_sha256": "e632696a1f4ef99bd7c14f1baebad184b71eee97977365457833fede584f8d7d",
-  "tests_patch_sha256": "ea23ddd88ff7a32f88e9ef5d0b132f555a11ed2896ea769ef36dc90524cd2725",
-  "combined_patch_sha256": "3ab4fa5e4ea099369922e351b54a917c01074774ea2baec7e399333f28d3916b",
+  "tests_patch_sha256": "a15bf06c9c81b44a36568474ef9827961fe55e7c40bccc42fc8691f8a4467b09",
+  "combined_patch_sha256": "c05e157c374dab77ac242ac60d0a8136aaeb018c307cf56940dbb413a4037f4e",
   "harbor_version": "0.25.0",
   "schema_version": "1.4",
   "generated_at": "2026-12-05T07:48:05.301492+00:00"
