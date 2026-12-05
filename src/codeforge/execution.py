@@ -42,6 +42,11 @@ def execute_reference_tests(
     should be used for untrusted repositories.
     """
     task_id = task["id"]
+    # Keep every path absolute: git resolves the worktree target against its own
+    # cwd, while later git/pytest calls use the process cwd.
+    repository_path = repository_path.resolve()
+    worktree = worktree.resolve()
+    artifacts_root = artifacts_root.resolve()
     artifacts = reference.get("artifacts", {})
     solution_patch = Path(artifacts.get("solution_patch", ""))
     tests_patch = Path(artifacts.get("tests_patch", ""))
