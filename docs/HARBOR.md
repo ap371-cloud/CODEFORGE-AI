@@ -1,6 +1,6 @@
 # Harbor packaging
 
-CodeForge AI emits Harbor `0.25.0` task packages. Package generation and static lint are verified on Windows. A real Docker-backed Oracle trial for the frozen `task_f67c2bb6c2` package is verified on GitHub Actions; the local Windows Docker daemon is still unavailable, so local trial execution remains opt-in and gated.
+CodeForge AI emits Harbor `0.25.0` task packages. Package generation and static lint are verified on Windows. Docker-backed Oracle evidence is verified on GitHub Actions: the frozen `task_f67c2bb6c2` trial passed, and the full 25-package fixture matrix returned reward `1.0` for every package. The local Windows Docker daemon is still unavailable, so local trial execution remains opt-in and gated.
 
 ## Package layout
 
@@ -59,16 +59,17 @@ Real batch result after the integrity regeneration on 2026-12-05:
 - `lint_status: "passed"`: **25/25**
 - Findings: **0**
 - Logs: `reports/harbor/<task_id>/lint.log` (gitignored)
-- `execution_status`: **1 `passed` (`task_f67c2bb6c2`), 24 `not_run`**
-- Reward: **`1.0` for `task_f67c2bb6c2`; `null` for the other 24**
+- `execution_status` in stored pipeline state: **1 `passed` (`task_f67c2bb6c2`), 24 `not_run`**
+- Reward in stored state: **`1.0` for `task_f67c2bb6c2`; `null` for the other 24**
+- CI fixture matrix separately executed all 25 committed packages: **25/25 passed, reward `1.0` each**
 
-The earlier 25 lint records were replaced intentionally by this regeneration so every stored package now exercises the target-scoped verifier and hash binding. Regeneration does not imply a trial: only the frozen `task_f67c2bb6c2` package has Docker/Oracle evidence.
+The earlier 25 lint records were replaced intentionally by this regeneration so every stored package now exercises the target-scoped verifier and hash binding. Regeneration does not imply a trial: only the frozen `task_f67c2bb6c2` package has a persisted Docker/Oracle record. The CI matrix run exercises every committed package fixture without mutating local pipeline state.
 
 Lint proves the packages satisfy Harbor's static rules. It does not prove the task is solvable, that tests pass, or that a reward was earned.
 
 ## Verified CI Docker trial
 
-The frozen package at `tests/fixtures/harbor/task_f67c2bb6c2/` is byte-preserved with `.gitattributes` (`-text`) and matches package hash `7d4be9e6d751540e914c4ef2e93ec37ff557d7d99b9d0005f21b9147de0950b6`. GitHub Actions run [`47418068805`](https://github.com/ap371-cloud/CODEFORGE-AI/actions/runs/47418068805) executed:
+The frozen package at `tests/fixtures/harbor/task_f67c2bb6c2/` is byte-preserved with `.gitattributes` (`-text`) and matches package hash `7d4be9e6d751540e914c4ef2e93ec37ff557d7d99b9d0005f21b9147de0950b6`. GitHub Actions run [`47536882079`](https://github.com/ap371-cloud/CODEFORGE-AI/actions/runs/47536882079) executed:
 
 ```text
 harbor run --config <job.yaml> --yes --quiet
@@ -79,13 +80,15 @@ The job used Harbor `0.25.0` and Docker server `29.4.2`. Results:
 - Package hash: **matched**
 - Trial: **1/1 completed**, `0` errored
 - Oracle reward: **`1.0`**
-- Started: `2026-12-04T20:24:02.924607+00:00`
-- Finished: `2026-12-04T20:24:59.946711+00:00`
-- Summary/logs: `reports/harbor/task_f67c2bb6c2/github-actions-47418068805/` (gitignored runtime evidence)
+- Started: `2026-12-05T15:34:03.280464+00:00`
+- Finished: `2026-12-05T15:34:43.632610+00:00`
+- Summary/logs: `reports/harbor/task_f67c2bb6c2/` and the `harbor-oracle-task_f67c2bb6c2` workflow artifact
+
+The 25-package matrix job [`47536882057`](https://github.com/ap371-cloud/CODEFORGE-AI/actions/runs/47536882057) ran every committed package fixture in parallel containers with the same shared-verifier configuration. It completed `25/25` packages at reward `1.0`, including the new-test-file tasks and the pager task. A later `Full test matrix` run (`47538621462`) re-ran the isolated 269-row plan and reported `267/269` reference rows passing with zero infrastructure errors; the two remaining rows are test-module import-order failures described in `DEVELOPMENT_STATUS.md`, not Harbor failures.
 
 Harbor `0.25` reports the reward under `stats.evals.*.reward_stats.reward` rather than a top-level `trial_results` array. `src/codeforge/harbor.py` parses that shape and rejects a trial unless exactly one reward of `1.0` is present with no eval errors or exceptions.
 
-This is CI Docker evidence for one task. It does not prove that local Docker is ready or that the other 24 packages will earn a reward.
+This is CI Docker evidence. It does not prove that local Docker is ready.
 
 ## Trial execution
 
