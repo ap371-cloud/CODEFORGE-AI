@@ -5,7 +5,7 @@ Project: CodeForge AI (`ap371-cloud/CODEFORGE-AI`)
 Branch: `feat/complete-test-validation-pipeline`
 Previous audited implementation HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d` (previous green run)
 Current code HEAD: `464f17d` (`Parse Harbor 0.25 eval reward stats`), with Tests and Harbor Oracle CI green
-Docs/frontend reconciliation: `a4c4edb`; Tests run `47419989179` passed. The Harbor Oracle workflow is path-filtered and last ran for `464f17d`.
+Docs/frontend reconciliation: `a4c4edb`; docs metadata: `2a1399e`. Tests runs `47419989179` and `47420307374` passed. The Harbor Oracle workflow is path-filtered and last ran for `464f17d`.
 
 ## Executive result
 
@@ -19,7 +19,7 @@ The local Windows Docker daemon still cannot start without a reboot, so the real
 | --- | --- |
 | **IMPLEMENTED** | Repository analysis, discovery, deterministic task generation with changed-test criteria, reference extraction with diagnostics, local test runner, baseline comparison, six-state execution statuses, eight-gate validation, quality scoring, Harbor packaging/lint/run path, target-scoped verifier scripts, package-hash binding, reports, log endpoint, frontend views, API, CLI |
 | **TESTED** | 85 unit/integration tests; `compileall`; `node --check`; offline fixture E2E |
-| **INTEGRATION_VERIFIED** | Live API/frontend smoke (earlier pass); 3 real local execution runs with baseline capture; 25/25 original Harbor package generation and lint; regenerated target-scoped package lint; CI Docker Harbor Oracle trial with reward `1.0` |
+| **INTEGRATION_VERIFIED** | Live API/frontend smoke (earlier pass); 3 real local execution runs with baseline capture; 25/25 Harbor packages regenerated with target-scoped verifiers, `package_hash`, and `verification_targets`, all lint passed; CI Docker Harbor Oracle trial with reward `1.0` |
 | **BLOCKED** | Full 269-row matrix on this host; local Docker/Harbor execution without a reboot; official challenge interface compatibility (spec not available locally) |
 | **NOT_IMPLEMENTED** | PDF export; containerized local execution for untrusted/full-matrix runs |
 
@@ -37,8 +37,8 @@ The local Windows Docker daemon still cannot start without a reboot, so the real
 | Capture baseline behaviour | PARTIAL / INTEGRATION_VERIFIED (sample) | 7 baseline rows: 5 passed, 2 failed |
 | Compare baseline vs reference | PASS (strict) | Gate 7 passed only for `task_f67c2bb6c2`; correctly failed for `task_c4dd0cd968` and `task_34e513b402` |
 | Run eight-gate validation | PASS (snapshot) | Missing evidence stays `not_run`; any failed gate fails the task |
-| Generate Harbor package | PASS | 25/25 original packages; one regenerated with target-scoped verifier and hash |
-| Run Harbor lint | PASS | 25/25 original packages linted; regenerated `task_f67c2bb6c2` passed again with 0 findings (`harbor 0.25.0`) |
+| Generate Harbor package | PASS | 25/25 regenerated with target-scoped verifiers, `package_hash`, and `verification_targets` |
+| Run Harbor lint | PASS | 25/25 regenerated packages linted with 0 findings (`harbor 0.25.0`) |
 | Execute Harbor trial | PASS (GitHub Actions Docker) | `task_f67c2bb6c2` completed 1/1 Oracle trial, `reward=1.0`; run `47418068805` |
 | Execute local Harbor trial | BLOCKED (environment) | Local Docker daemon unavailable; CI trial is separate evidence, not local readiness |
 | Generate report | PASS | JSON report plus CSV export; 3 reports stored |
@@ -62,10 +62,10 @@ This is the core trust result: the system does not convert a partial or all-pass
 | Local tests | **Verified**: `python -m pytest -q` -> 85 passed, 1 third-party warning |
 | Local static checks | **Verified**: `python -m compileall -q src tests scripts`; `node --check frontend/assets/app.js` |
 | Offline fixture E2E | **Verified**: 7 gates passed, Harbor gate `not_run`, report written, no network |
-| Local API/frontend | **Verified**: health, meta, tasks, reports, Harbor packages, JSON/CSV downloads, and root returned 200 on port 8767 |
+| Local API/frontend | **Verified**: health, meta, tasks, reports, Harbor packages, JSON/CSV downloads, and root returned 200 on port 8767; live Harbor view `task_f67c2bb6c2` rendered real `passed`/reward `1.0`/environment/run/timestamps/logs |
 | Local execution | **Verified (sample)**: 3 tasks, 10 reference rows, 7 baseline rows |
-| CI | **Verified**: Tests run `47418068903` and Harbor Oracle run `47418068805` passed for `464f17d`; docs/frontend Tests run `47419989179` passed for `a4c4edb` |
-| Harbor package/lint | **Verified**: 25/25 original generated/linted; regenerated target-scoped package passed |
+| CI | **Verified**: Tests run `47418068903` and Harbor Oracle run `47418068805` passed for `464f17d`; docs/frontend Tests runs `47419989179` (`a4c4edb`) and `47420307374` (`2a1399e`) passed |
+| Harbor package/lint | **Verified**: 25/25 regenerated with target-scoped verifiers, `package_hash`, and `verification_targets`; 25/25 lint passed with 0 findings |
 | Docker | **Local unavailable**: `docker_installed=false`, `docker_ready=false`; CI Docker used instead |
 | Harbor trial/reward | **Verified on CI**: `task_f67c2bb6c2`, 1/1 trial, reward `1.0`, logs and summary persisted |
 
@@ -115,7 +115,7 @@ This is the core trust result: the system does not convert a partial or all-pass
 2. **Local Docker trial/reward: blocked.** No usable Docker daemon on this Windows-only machine without a reboot. The real trial ran on GitHub Actions Docker, so the reward evidence is CI evidence, not local-runtime readiness.
 3. **Full 269-row matrix: not run.** Only 10 reference rows have evidence. The rest remain `not_run` and are reported as such.
 4. **Stored benchmark evidence predates extractor hardening.** `task_34e513b402` and `task_c4dd0cd968` are correctly rejected under strict Gate 7; current extraction was verified separately without overwriting old rows.
-5. **Older Harbor packages lack integrity fields.** Only the regenerated `task_f67c2bb6c2` package has target-scoped verification and `package_hash`; regenerate the other 24 before relying on those checks.
+5. **Only one Harbor trial has run.** All 25 packages now have target-scoped verification, `package_hash`, and `verification_targets`, but only `task_f67c2bb6c2` has a real Docker/Oracle reward. The other 24 need trials before their validation can complete.
 6. **No sandbox for local execution.** Full-matrix execution should happen on a trusted host or in a container.
 7. **PDF export: not implemented.** JSON and CSV are implemented.
 8. **Legacy mojibake.** Some old README/DEVELOPMENT_STATUS arrows/em dashes render incorrectly.

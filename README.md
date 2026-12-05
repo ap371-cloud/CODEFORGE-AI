@@ -18,7 +18,7 @@ The current workspace pipeline state is a real run against [`pallets/click`](htt
 | Reference extraction | 25/25 references, five checks passed per task |
 | Test plan | 269 rows: 202 feature, 42 regression, 25 negative (stored before extraction hardening) |
 | Local test execution | 10/269 reference rows passed on 3 tasks; 7 baseline rows captured (2 failed, 5 passed) |
-| Harbor packages | 25/25 original generated, 25/25 original lint passed; one target-scoped package regenerated and linted again, 0 findings |
+| Harbor packages | 25/25 regenerated with target-scoped verifiers, `package_hash`, and `verification_targets`; 25/25 lint passed with 0 findings |
 | Automated tests | 85 passed, including an offline fixture E2E |
 | Harbor trial execution | Verified on GitHub Actions Docker: `task_f67c2bb6c2` completed 1/1 Oracle trial with reward `1.0` |
 | Fully validated tasks | 1/25 (`task_f67c2bb6c2`, all eight gates passed) |
@@ -116,7 +116,7 @@ generated_tasks/<task_id>/harbor_task/
 └── tests/test.sh
 ```
 
-Generated verifiers use a separate environment sandbox, run only extracted test targets, and the image pins `pytest==9.0.2` so lint and trial runs are reproducible. Package records bind a directory hash and verification targets; old packages must be regenerated before relying on those fields. The frozen `task_f67c2bb6c2` package is also stored under `tests/fixtures/harbor/` so `.github/workflows/harbor-oracle.yml` can rerun the real Docker/Oracle trial. See [`docs/HARBOR.md`](docs/HARBOR.md) for the package contract and evidence.
+Generated verifiers use a separate environment sandbox, run only extracted test targets, and the image pins `pytest==9.0.2` so lint and trial runs are reproducible. All 25 stored package records now bind a directory hash and verification targets. The frozen `task_f67c2bb6c2` package is also stored under `tests/fixtures/harbor/` so `.github/workflows/harbor-oracle.yml` can rerun the real Docker/Oracle trial. See [`docs/HARBOR.md`](docs/HARBOR.md) for the package contract and evidence.
 
 ## Safety and limits
 

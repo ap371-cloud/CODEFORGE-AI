@@ -49,16 +49,17 @@ Command used by the service:
 harbor lint <package-dir> --json
 ```
 
-Real batch result for the original 25 packages:
+Real batch result after the integrity regeneration on 2026-12-05:
 
-- Packages generated: **25/25**
+- Packages regenerated: **25/25**
+- Target-scoped verifier scripts, directory `package_hash`, and `verification_targets`: **25/25**
 - `lint_status: "passed"`: **25/25**
 - Findings: **0**
 - Logs: `reports/harbor/<task_id>/lint.log` (gitignored)
-- `execution_status`: **`not_run` for the original 25 records**
-- Reward: **`null` for the original 25 records**
+- `execution_status`: **1 `passed` (`task_f67c2bb6c2`), 24 `not_run`**
+- Reward: **`1.0` for `task_f67c2bb6c2`; `null` for the other 24**
 
-Those packages predate target-scoped verifier scripts and package-hash fields, so they do not demonstrate the newer integrity checks. On 2026-12-05, `task_f67c2bb6c2` was regenerated with the current code and linted again: Harbor CLI `0.25.0` returned `passed` with 0 findings, the record contains `package_hash`, and `verification_targets` lists the extracted feature and regression targets. The remaining 24 stored packages must be regenerated before relying on target counts or hash binding.
+The earlier 25 lint records were replaced intentionally by this regeneration so every stored package now exercises the target-scoped verifier and hash binding. Regeneration does not imply a trial: only the frozen `task_f67c2bb6c2` package has Docker/Oracle evidence.
 
 Lint proves the packages satisfy Harbor's static rules. It does not prove the task is solvable, that tests pass, or that a reward was earned.
 
@@ -81,7 +82,7 @@ The job used Harbor `0.25.0` and Docker server `29.4.2`. Results:
 
 Harbor `0.25` reports the reward under `stats.evals.*.reward_stats.reward` rather than a top-level `trial_results` array. `src/codeforge/harbor.py` parses that shape and rejects a trial unless exactly one reward of `1.0` is present with no eval errors or exceptions.
 
-This is CI Docker evidence for one task, not proof that local Docker or the other 24 packages are ready.
+This is CI Docker evidence for one task. It does not prove that local Docker is ready or that the other 24 packages will earn a reward.
 
 ## Trial execution
 

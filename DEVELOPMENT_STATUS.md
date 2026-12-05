@@ -4,9 +4,9 @@ Last updated: Harbor CI Docker Oracle trial, strict baseline, and docs reconcili
 
 ## Current milestone
 
-All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. All 25 original Harbor v0.25.0 packages were generated and linted successfully: 25 passed, 0 findings; one task was regenerated with target-scoped verifier scripts and passed lint again. Baseline-vs-reference execution now runs feature and negative tests on both trees: 3 tasks executed, 10 reference rows passed, and 7 baseline rows captured. Strict Gate 7 rejects `task_c4dd0cd968` and `task_34e513b402` because changed rows also pass on the baseline. Quality backfill assessed all 25 tasks: 9 strong, 12 weak, 4 rejected.
+All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. All 25 Harbor v0.25.0 packages have now been regenerated with target-scoped verifier scripts, `package_hash`, and `verification_targets`; all 25 pass lint with 0 findings. Baseline-vs-reference execution now runs feature and negative tests on both trees: 3 tasks executed, 10 reference rows passed, and 7 baseline rows captured. Strict Gate 7 rejects `task_c4dd0cd968` and `task_34e513b402` because changed rows also pass on the baseline. Quality backfill assessed all 25 tasks: 9 strong, 12 weak, 4 rejected.
 
-The real Harbor Oracle trial now has execution evidence. The frozen `task_f67c2bb6c2` package ran on GitHub Actions Docker (`harbor 0.25.0`, Docker server `29.4.2`) and completed 1/1 trial with reward `1.0`; all eight gates pass and the task is `validated`. Local Windows Docker remains unavailable without a reboot, so this is CI evidence, not a local-runtime claim. One of 25 tasks is fully validated; the other 24 packages still need regeneration.
+The real Harbor Oracle trial now has execution evidence. The frozen `task_f67c2bb6c2` package ran on GitHub Actions Docker (`harbor 0.25.0`, Docker server `29.4.2`) and completed 1/1 trial with reward `1.0`; all eight gates pass and the task is `validated`. Local Windows Docker remains unavailable without a reboot, so this is CI evidence, not a local-runtime claim. One of 25 tasks is fully validated; the other 24 have no trial evidence.
 
 ## Modules
 
@@ -24,7 +24,7 @@ The real Harbor Oracle trial now has execution evidence. The frozen `task_f67c2b
 | Task quality | Complete | `quality.py` scores real diff symbols, test targets, evidence, diversity, duplicates; non-destructive CLI backfill |
 | Reference solution + tests | Implemented, baseline-compared | Extracted patches, context/docstring exclusion, class-qualified targets, bounded local runner, baseline feature/negative run |
 | Validation engine | Implemented | Evidence-backed eight-gate snapshot; every applicable feature/negative row must fail on baseline; regression-only plans rejected |
-| Harbor v0.25.0 integration | Implemented, CI-trial verified | Original 25/25 lint passed; regenerated target-scoped package passed with package hash. A real Oracle trial on GitHub Actions Docker returned reward `1.0`; local Docker remains unavailable |
+| Harbor v0.25.0 integration | Implemented, CI-trial verified | 25/25 regenerated with target-scoped verifiers, package hash, and verification targets; 25/25 lint passed. A real Oracle trial on GitHub Actions Docker returned reward `1.0`; local Docker remains unavailable |
 | Reporting | Implemented | Per-task JSON report persistence; exact JSON and flattened CSV export |
 | E2E / docs | Complete | Offline fixture E2E in CI, full test suite, live frontend verification, pipeline docs reconciled |
 
@@ -139,13 +139,14 @@ The real Harbor Oracle trial now has execution evidence. The frozen `task_f67c2b
 - `python -m codeforge.main validate` -> `task_f67c2bb6c2` all eight gates passed after the CI trial; `task_c4dd0cd968` and `task_34e513b402` Gate 7 failed and stay failed.
 - `python -m codeforge.main harbor-package task_f67c2bb6c2` + `harbor-lint` -> target-scoped package, `package_hash` recorded, lint passed with 0 findings.
 - GitHub Actions Tests run `47418068903` -> success; Harbor Oracle run `47418068805` -> success in 1m42s, package hash matched, trial summary `status=passed`, `reward=1.0`, `completed=1`, `errored=0`.
-- Docs/frontend reconciliation commit `a4c4edb` -> Tests run `47419989179` success. Harbor Oracle is path-filtered and last ran for `464f17d`.
+- Docs/frontend reconciliation commit `a4c4edb` -> Tests run `47419989179` success; docs metadata commit `2a1399e` -> Tests run `47420307374` success. Harbor Oracle is path-filtered and last ran for `464f17d`.
 - Live API smoke on port 8767 -> `/api/health` `ok`, 25 tasks, 3 reports, 25 Harbor packages, JSON and CSV downloads 200, root 200; `task_f67c2bb6c2` Gate 7 `passed` and overall report `passed`.
+- Live Harbor view in Chromium -> selected `task_f67c2bb6c2`; execution history rendered `passed`, reward `1`, environment `github-actions ubuntu-latest Docker`, run `gh-47418068805`, both timestamps, evidence URL, detail, and saved log paths.
 - `python -m codeforge.main sync click` → pinned SHA above, real directory and module counts.
 - `python -m codeforge.main discover click --limit 25` → 529 commits scanned, 25 accepted, 1 duplicate; skip breakdown recorded in `docs/DISCOVERY.md`.
 - `python -m codeforge.main generate click` → 25 tasks, all `generated`; 15 use the hunk-owner fallback where the diff changes no definition.
 - `python -m codeforge.main reference --limit 25` → 25/25 references extracted, five checks passed per task, 269 test rows recorded as `not_run`.
-- Harbor package batch → 25/25 generated; `harbor lint` passed 25/25 with 0 findings. `task_f67c2bb6c2` later completed a CI Docker Oracle trial with reward `1.0`; the other 24 `execution_status` values remain `not_run`.
+- Harbor package batch → 25/25 regenerated with target-scoped verifiers, `package_hash`, and `verification_targets`; `harbor lint` passed 25/25 with 0 findings. `task_f67c2bb6c2` completed a CI Docker Oracle trial with reward `1.0`; the other 24 `execution_status` values remain `not_run`.
 - Live API smoke on `http://127.0.0.1:8765/`: `/api/health`, `/api/meta`, `/api/tasks`, `/api/harbor/packages`, and `/` returned 200; 1 repository, 25 tasks, 25 packages; live `POST /api/harbor/packages/task_34e513b402/lint` returned `passed` with no findings.
 - Live API on `http://127.0.0.1:8002/`: `POST /api/repositories` with the click URL returned `analyzed`; unsupported URL returned `400 unsupported_repository`; `POST /api/discovery` returned the same 25 candidates; `POST /api/tasks/generate` returned a task for the selected candidate.
 - Live UI on the same server: repository table shows the real SHA, comma-separated source/test directories, `0 detected` dependencies; form submission returned `Repository registered`; Discover rendered live candidates; selecting a candidate and generating moved the task count 3 → 4 with status `Generated 1 task(s)`; 0 console errors.
@@ -154,4 +155,4 @@ The real Harbor Oracle trial now has execution evidence. The frozen `task_f67c2b
 
 ## Next milestone
 
-Regenerate the other 24 Harbor packages with `verification_targets` and `package_hash`, lint them, and run their Oracle trials in a Docker-capable environment. The CI Docker path is now proven for `task_f67c2bb6c2`; local Windows Docker is still unavailable without a reboot. Full 269-row matrix execution and official interface compatibility remain unverified.
+Run the Oracle trials for the other 24 regenerated packages in a Docker-capable environment. The CI Docker path is proven for `task_f67c2bb6c2`; local Windows Docker is still unavailable without a reboot. Full 269-row matrix execution and official interface compatibility remain unverified.

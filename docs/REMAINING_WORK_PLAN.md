@@ -4,7 +4,7 @@ Date: 2026-12-05
 Branch: `feat/complete-test-validation-pipeline`
 Previous audited HEAD: `a596b96676c15bd7e6fb67e3d0810bc99740575d`
 Current code HEAD: `464f17d` (`Parse Harbor 0.25 eval reward stats`), with Tests and Harbor Oracle CI green
-Docs/frontend reconciliation: `a4c4edb`; Tests run `47419989179` passed. Harbor Oracle is path-filtered and last ran for `464f17d`.
+Docs/frontend reconciliation: `a4c4edb`; docs metadata: `2a1399e`. Tests runs `47419989179` and `47420307374` passed. Harbor Oracle is path-filtered and last ran for `464f17d`.
 
 ## Status key
 
@@ -25,13 +25,13 @@ Docs/frontend reconciliation: `a4c4edb`; Tests run `47419989179` passed. Harbor 
 | Baseline-vs-reference comparison | DONE / PARTIAL | Feature and negative targets run on the unfixed tree before the solution patch. 7 baseline rows: 2 failed, 5 passed. Only 3 of 25 tasks exercised. |
 | Eight-gate validation | DONE / VERIFIED (sample) | Gate 7 requires a reference pass and every applicable feature/negative row to fail on baseline. Partial or all-pass baselines fail. Verified on 3 tasks. |
 | Execution status model | DONE | `passed`, `failed`, `timeout`, `not_run`, `skipped`, `infrastructure_error`. Timeouts and environment failures are not reported as assertion failures. Task `execution_status` follows Gate 7 after validation. |
-| Harbor package generation and lint | VERIFIED | Original 25/25 packages generated and linted with 0 findings. `task_f67c2bb6c2` was regenerated with target-scoped verifier scripts and `package_hash`, then linted again with 0 findings (`harbor 0.25.0`). |
+| Harbor package generation and lint | VERIFIED | All 25 packages regenerated with target-scoped verifier scripts, `package_hash`, and `verification_targets`; 25/25 lint passed with 0 findings (`harbor 0.25.0`). |
 | Harbor Docker/Oracle trial | VERIFIED (one task, CI Docker) | Frozen `task_f67c2bb6c2` package ran in GitHub Actions Docker: 1/1 trial completed, reward `1.0`, package hash matched, Trial summary/logs persisted. Local Docker is still unavailable. |
 | JSON/CSV reporting | VERIFIED | JSON report plus flattened CSV with execution summary, gate evidence, baseline/reference statuses, failure reasons, and durations. |
 | Saved log access | DONE | `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference\|baseline`, path-scoped to `generated_tasks/`. |
 | Frontend | DONE | Real dashboard state, quality badges, distinct status badges, baseline comparison, report body preview, JSON/CSV downloads, demo records isolated behind `?demo=1`. |
 | Tests and static checks | VERIFIED | `python -m pytest -q` -> 85 passed, 1 third-party warning; offline fixture E2E passed; `compileall` and `node --check` pass. |
-| CI | VERIFIED | Tests run `47418068903` and Harbor Oracle run `47418068805` passed for `464f17d`; docs/frontend Tests run `47419989179` passed for `a4c4edb`. |
+| CI | VERIFIED | Tests run `47418068903` and Harbor Oracle run `47418068805` passed for `464f17d`; docs/frontend Tests runs `47419989179` and `47420307374` passed. |
 
 ## Known bugs and quality findings
 
@@ -39,8 +39,8 @@ Docs/frontend reconciliation: `a4c4edb`; Tests run `47419989179` passed. Harbor 
    `task_34e513b402` has 3 stored feature rows and all 3 pass on the unfixed baseline. `task_c4dd0cd968` has 1 failed and 2 passed baseline rows. Strict Gate 7 correctly rejects both. Their old evidence was preserved; a read-only extraction check on `task_34e513b402` now selects only `test_sentinel_value_is_a_bare_object` as the discriminating feature row.
 2. **Baseline comparison coverage is small.**
    Only 3 of 25 tasks have execution evidence. The remaining 259 reference rows are `not_run`.
-3. **Older Harbor packages lack the new integrity fields.**
-   Only regenerated `task_f67c2bb6c2` has `verification_targets` and `package_hash`. The other 24 records must be regenerated before relying on target-scoped verification or hash binding.
+3. **Only one Harbor trial has run.**
+   All 25 packages now have `verification_targets` and `package_hash`, but only `task_f67c2bb6c2` has a real Docker/Oracle reward. The other 24 still need trials before they can be fully validated.
 4. **No usable local Docker daemon.**
    Local Harbor execution remains blocked without a reboot. The real trial ran on CI Docker, so `task_f67c2bb6c2` is fully validated; the other 24 tasks have no trial evidence.
 5. **Legacy mojibake.**
@@ -55,8 +55,9 @@ Docs/frontend reconciliation: `a4c4edb`; Tests run `47419989179` passed. Harbor 
 | P0 | Validate the full matrix with strict baseline discrimination | BLOCKED | Depends on the full run. Stored tasks that fail the stricter gate should be re-extracted deliberately, not patched to pass. |
 | P1 | Harbor Docker/Oracle trial for a Gate-7-passed task | DONE / VERIFIED (CI) | `task_f67c2bb6c2`: 1/1 trial, reward `1.0`, package hash matched, artifacts persisted. Local Docker remains blocked. |
 | P1 | Verify one real Harbor reward in Docker | DONE / VERIFIED (CI) | Reward `1.0` on GitHub Actions run `47418068805`. Do not present it as local Docker readiness. |
-| P1 | Regenerate the other 24 Harbor packages | DONE for one, remaining 24 | Needed for `verification_targets` and `package_hash` coverage. Regeneration replaces stale lint evidence; re-lint each package. |
-| P1 | Push the current hardening commit and record current CI | DONE for `464f17d`; docs pending | Tests `47418068903` and Harbor Oracle `47418068805` passed. Push docs/frontend reconciliation and verify its HEAD. |
+| P1 | Run Oracle trials for the other 24 regenerated packages | NOT RUN | Packages and lint are ready; Docker trials still require a Docker-capable runner. No reward exists for these 24. |
+| P1 | Regenerate the other 24 Harbor packages | DONE | All 25 packages now carry `verification_targets` and `package_hash`; all 25 lint passed with 0 findings. |
+| P1 | Push the current hardening commit and record current CI | DONE for code and docs | Tests `47418068903` and Harbor Oracle `47418068805` passed for `464f17d`; docs/frontend Tests `47419989179` passed for `a4c4edb`, and docs metadata Tests `47420307374` passed for `2a1399e`. |
 | P1 | Enable local Docker/Harbor execution | BLOCKED | Requires reboot/WSL virtualization activation and an admin shell; the user declined reboot. Use CI Docker for trial evidence until then. |
 | P2 | Improve feature-test extraction for commits whose tests also pass before the fix | DONE / PARTIAL | Hardened extractor excludes context-only/docstring-only changes and selects changed-symbol tests; verified on `task_34e513b402`, but stored tasks were not overwritten. |
 | P2 | Containerize the local execution path for safe full-matrix runs | MISSING | Would remove the trusted-host requirement; not needed for the current Windows demo. |
@@ -64,7 +65,7 @@ Docs/frontend reconciliation: `a4c4edb`; Tests run `47419989179` passed. Harbor 
 | P3 | PDF export | MISSING | JSON and CSV are complete. PDF needs a dependency decision. |
 | P3 | Clean legacy mojibake in README/DEVELOPMENT_STATUS | MISSING | Cosmetic; do with an encoding-aware rewrite, not blind replacement. |
 | P4 | CI for code HEAD `464f17d` | DONE | Tests `47418068903` and Harbor Oracle `47418068805` passed. |
-| P4 | CI for docs/frontend reconciliation commit | DONE | Tests run `47419989179` passed for `a4c4edb`; Harbor Oracle is path-filtered and did not rerun for docs-only changes. |
+| P4 | CI for docs/frontend reconciliation commit | DONE | Tests runs `47419989179` (`a4c4edb`) and `47420307374` (`2a1399e`) passed; Harbor Oracle is path-filtered and did not rerun for docs-only changes. |
 | P4 | PR #1 description refresh | DONE after update | Keep evidence and limitations accurate; do not merge. |
 
 ## Security and operational notes
@@ -77,4 +78,4 @@ Docs/frontend reconciliation: `a4c4edb`; Tests run `47419989179` passed. Harbor 
 
 ## Definition of done for the remaining benchmark goal
 
-A task is fully validated only when all eight gates pass: a valid task specification, reference artifacts, applicable solution and test patches, reconstructed evidence, a non-empty behavioural test plan, a reference run with every applicable feature/negative row failing on the unfixed baseline, and a Harbor trial with a numeric reward at or above threshold. `task_f67c2bb6c2` now meets that definition with CI Docker evidence. The other 24 tasks still need regenerated packages and real trials; until then they stay `not_run` or `failed`, and the report must say so.
+A task is fully validated only when all eight gates pass: a valid task specification, reference artifacts, applicable solution and test patches, reconstructed evidence, a non-empty behavioural test plan, a reference run with every applicable feature/negative row failing on the unfixed baseline, and a Harbor trial with a numeric reward at or above threshold. `task_f67c2bb6c2` now meets that definition with CI Docker evidence. The other 24 have regenerated packages but still need real trials; until then they stay `not_run` or `failed`, and the report must say so.

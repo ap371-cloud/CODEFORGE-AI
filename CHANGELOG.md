@@ -10,6 +10,7 @@
 - Baseline comparison table and saved-log links in the frontend test view.
 - JSON `execution_summary` and expanded CSV export with baseline/reference rows, failure reasons, durations, gate evidence, and Harbor details.
 - Frozen `task_f67c2bb6c2` Harbor fixture, CI Docker Oracle trial workflow, and trial-summary artifact writer.
+- All 25 Harbor packages regenerated with target-scoped verifiers, `package_hash`, and `verification_targets`; 25/25 lint passed with 0 findings.
 - Real Harbor `0.25` eval-level `reward_stats` parsing and parser tests.
 - Frontend Harbor execution history now renders real reward, environment, run ID, timestamps, evidence URL, detail, and logs.
 
