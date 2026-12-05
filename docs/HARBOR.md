@@ -84,7 +84,7 @@ The job used Harbor `0.25.0` and Docker server `29.4.2`. Results:
 - Finished: `2026-12-05T15:34:43.632610+00:00`
 - Summary/logs: `reports/harbor/task_f67c2bb6c2/` and the `harbor-oracle-task_f67c2bb6c2` workflow artifact
 
-The 25-package matrix job [`47536882057`](https://github.com/ap371-cloud/CODEFORGE-AI/actions/runs/47536882057) ran every committed package fixture in parallel containers with the same shared-verifier configuration. It completed `25/25` packages at reward `1.0`, including the new-test-file tasks and the pager task. A later `Full test matrix` run (`47538621462`) re-ran the isolated 269-row plan and reported `267/269` reference rows passing with zero infrastructure errors; the two remaining rows are test-module import-order failures described in `DEVELOPMENT_STATUS.md`, not Harbor failures.
+The 25-package matrix job [`47541722543`](https://github.com/ap371-cloud/CODEFORGE-AI/actions/runs/47541722543) ran every committed package fixture in parallel containers with the same shared-verifier configuration. It completed `25/25` packages at reward `1.0`, including the new-test-file tasks and the pager task. The matching `Full test matrix` run (`47541719733`) passed all `269/269` isolated rows after the pager test patch was made self-contained with an explicit `import click._termui_impl`; that change regenerated the `task_bc32a92cd2` package hash to `d3eff9d93f10…`.
 
 Harbor `0.25` reports the reward under `stats.evals.*.reward_stats.reward` rather than a top-level `trial_results` array. `src/codeforge/harbor.py` parses that shape and rejects a trial unless exactly one reward of `1.0` is present with no eval errors or exceptions.
 

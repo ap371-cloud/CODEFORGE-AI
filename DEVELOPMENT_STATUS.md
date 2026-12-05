@@ -8,7 +8,7 @@ All 25 discovered candidates are generated tasks, and reference extraction produ
 
 The real Harbor Oracle trial now has execution evidence. The frozen `task_f67c2bb6c2` package ran on GitHub Actions Docker (`harbor 0.25.0`, Docker server `29.4.2`) and completed 1/1 trial with reward `1.0`; all eight gates pass and the task is `validated`. The full 25-package Harbor Oracle matrix also passed in Docker with reward `1.0` for every package. Local Windows Docker remains unavailable without a reboot, so this is CI evidence, not a local-runtime claim.
 
-The exported 269-row matrix now runs on GitHub Actions. The latest run passed `24/25` tasks and `267/269` reference rows with zero infrastructure errors; the two remaining rows are isolation-order failures in `task_bc32a92cd2`, where `test_echo_via_pager.py` accesses `click._termui_impl` without the companion `test_termui.py` import that the Harbor verifier loads. Those rows stay `failed` as honest evidence rather than being patched.
+The exported 269-row matrix now runs on GitHub Actions. The latest run passed `25/25` tasks and `269/269` reference rows with zero infrastructure errors. The last two failures were test-isolation bugs in `task_bc32a92cd2`: `test_echo_via_pager.py` monkeypatched `click._termui_impl` without importing the submodule, so it only worked when the companion `test_termui.py` module happened to import it first. The verifier-owned test patch now imports `click._termui_impl` explicitly; behavior under test is unchanged, the Harbor package hash was regenerated, and both the isolated matrix and the Docker matrix pass.
 
 ## Modules
 
@@ -134,7 +134,7 @@ The exported 269-row matrix now runs on GitHub Actions. The latest run passed `2
 
 ## Latest successful verification
 
-- `python -m pytest -q` -> 85 passed, 1 third-party deprecation warning.
+- `python -m pytest -q` -> 89 passed, 1 third-party deprecation warning.
 - `python -m pytest tests/integration/test_fixture_pipeline.py -q` -> 1 passed; offline build/extract/execute/validate/report, 7 gates passed and Harbor gate `not_run`.
 - `python -m compileall -q src tests scripts` and `node --check frontend/assets/app.js` -> passed.
 - `python -m codeforge.main quality` -> 25 assessed: 9 strong, 12 weak, 4 rejected.
@@ -142,7 +142,9 @@ The exported 269-row matrix now runs on GitHub Actions. The latest run passed `2
 - `python -m codeforge.main harbor-package task_f67c2bb6c2` + `harbor-lint` -> target-scoped package, `package_hash` recorded, lint passed with 0 findings.
 - GitHub Actions Tests run `47418068903` -> success; Harbor Oracle run `47418068805` -> success in 1m42s, package hash matched, trial summary `status=passed`, `reward=1.0`, `completed=1`, `errored=0`.
 - CI evidence after the shared-verifier fix: Harbor Oracle trial `47536882079` -> success; Harbor Oracle matrix `47536882057` -> success with `25/25` packages at reward `1.0`.
-- Full test matrix `47538621462` on commit `a6274dc` -> success in about 5 minutes: `24/25` tasks passed, `267/269` reference rows passed, zero infrastructure errors. `task_bc32a92cd2` keeps two isolated failures (`test_echo_via_pager.py` regression row and its negative row) because `click._termui_impl` is only registered when the companion `test_termui.py` module is imported; Harbor runs both files together and passed the same package.
+- Full test matrix `47541719733` on commit `a91053e` -> success in 3m50s: `25/25` tasks passed, `269/269` reference rows passed, zero infrastructure errors.
+- Harbor Oracle matrix `47541722543` on the same commit -> success with `25/25` packages at reward `1.0`; the regenerated `task_bc32a92cd2` package hash is `d3eff9d93f10…` and its verifier passes in Docker.
+- Harbor Oracle trial `47541726518` -> success, reward `1.0`, package hash `7d4be9e6…`.
 - Docs/frontend reconciliation commit `a4c4edb` -> Tests run `47419989179` success; docs metadata commit `2a1399e` -> Tests run `47420307374` success. Harbor Oracle is path-filtered and last ran for `464f17d`.
 - Live API smoke on port 8767 -> `/api/health` `ok`, 25 tasks, 3 reports, 25 Harbor packages, JSON and CSV downloads 200, root 200; `task_f67c2bb6c2` Gate 7 `passed` and overall report `passed`.
 - Live Harbor view in Chromium -> selected `task_f67c2bb6c2`; execution history rendered `passed`, reward `1`, environment `github-actions ubuntu-latest Docker`, run `gh-47418068805`, both timestamps, evidence URL, detail, and saved log paths.
@@ -159,4 +161,4 @@ The exported 269-row matrix now runs on GitHub Actions. The latest run passed `2
 
 ## Next milestone
 
-Run the Oracle trials for the other 24 regenerated packages in a Docker-capable environment. The CI Docker path is proven for `task_f67c2bb6c2` and the 25-package fixture matrix; local Windows Docker is still unavailable without a reboot. Two isolated matrix rows in `task_bc32a92cd2` remain failed because of test-module import ordering, and official Track 1 interface compatibility remains unverified.
+Run the Oracle trials for the other 24 regenerated packages in a Docker-capable environment. The CI Docker path is proven for `task_f67c2bb6c2` and the 25-package fixture matrix; local Windows Docker is still unavailable without a reboot. Official Track 1 interface compatibility remains unverified.
