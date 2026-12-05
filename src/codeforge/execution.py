@@ -289,6 +289,8 @@ def _pytest_outcome(returncode: int, output: str) -> tuple[str, str | None]:
     if returncode == 5:
         return "failed", "pytest collected no tests for the extracted target"
     if returncode in {2, 3, 4}:
+        if "error collecting" in output.lower() or "importerror while importing" in output.lower():
+            return "failed", f"pytest could not import the test target (exit code {returncode})"
         return "infrastructure_error", f"pytest could not run the test target (exit code {returncode})"
     if returncode == 1:
         return "failed", "pytest reported an assertion or collection failure (exit code 1)"

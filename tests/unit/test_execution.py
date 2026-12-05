@@ -8,7 +8,7 @@ import pytest
 
 from codeforge.config import load_settings
 from codeforge.execution import TestExecutionUnavailable as ExecutionUnavailable
-from codeforge.execution import _has_patch_content, _truncate_log, execute_reference_tests
+from codeforge.execution import _has_patch_content, _pytest_outcome, _truncate_log, execute_reference_tests
 from codeforge.execution_service import TestExecutionService
 from codeforge.solutions import prepare_reference
 from codeforge.state import StateStore
@@ -226,3 +226,17 @@ def test_execution_service_persists_baseline_and_execution_metadata(tmp_path: Pa
     assert saved["baseline"][0]["status"] == "failed"
     assert saved["execution"]["summary"]["passed"] == 1
     assert store.load()["tasks"][0]["execution_status"] == "passed"
+
+def test_collection_import_error_is_a_failure_not_infrastructure():
+    status, reason = _pytest_outcome(
+        4,
+        "ERROR collecting tests/test_testing.py\nImportError: cannot import name '_get_binary_stream'",
+    )
+    assert status == "failed"
+    assert "import" in reason.lower()
+
+
+def test_missing_test_target_stays_infrastructure_error():
+    status, reason = _pytest_outcome(4, "ERROR: file or directory not found: tests/missing.py")
+    assert status == "infrastructure_error"
+    assert "exit code 4" in reason
