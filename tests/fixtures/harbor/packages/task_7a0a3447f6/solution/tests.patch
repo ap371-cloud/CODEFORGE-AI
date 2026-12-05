@@ -1,0 +1,77 @@
+diff --git a/tests/test_testing.py b/tests/test_testing.py
+index a7508b9..6fae8cb 100644
+--- a/tests/test_testing.py
++++ b/tests/test_testing.py
+@@ -10,13 +10,14 @@ import pytest
+ import click
+ from click.exceptions import ClickException
+ from click.testing import CliRunner
++from click.utils import get_binary_stream
+ 
+ 
+ def test_runner():
+     @click.command()
+     def test():
+-        i = click.get_binary_stream("stdin")
+-        o = click.get_binary_stream("stdout")
++        i = get_binary_stream("stdin")
++        o = get_binary_stream("stdout")
+         while True:
+             chunk = i.read(4096)
+             if not chunk:
+@@ -33,8 +34,8 @@ def test_runner():
+ def test_echo_stdin_stream():
+     @click.command()
+     def test():
+-        i = click.get_binary_stream("stdin")
+-        o = click.get_binary_stream("stdout")
++        i = get_binary_stream("stdin")
++        o = get_binary_stream("stdout")
+         while True:
+             chunk = i.read(4096)
+             if not chunk:
+@@ -91,8 +92,8 @@ def test_echo_stdin_prompts():
+ def test_runner_with_stream():
+     @click.command()
+     def test():
+-        i = click.get_binary_stream("stdin")
+-        o = click.get_binary_stream("stdout")
++        i = get_binary_stream("stdin")
++        o = get_binary_stream("stdout")
+         while True:
+             chunk = i.read(4096)
+             if not chunk:
+diff --git a/tests/test_utils/test_KeepOpenFile.py b/tests/test_utils/test_KeepOpenFile.py
+index 26bfe45..0ba2cab 100644
+--- a/tests/test_utils/test_KeepOpenFile.py
++++ b/tests/test_utils/test_KeepOpenFile.py
+@@ -6,5 +6,5 @@ def test_iter_keepopenfile(tmpdir):
+     p = tmpdir.mkdir("testdir").join("testfile")
+     p.write("\n".join(expected))
+     with p.open() as f:
+-        for e_line, a_line in zip(expected, click.utils.KeepOpenFile(f), strict=False):
++        for e_line, a_line in zip(expected, click.utils._KeepOpenFile(f), strict=False):
+             assert e_line == a_line.strip()
+diff --git a/tests/test_utils/test_LazyFile.py b/tests/test_utils/test_LazyFile.py
+index e3dd09b..8d0775a 100644
+--- a/tests/test_utils/test_LazyFile.py
++++ b/tests/test_utils/test_LazyFile.py
+@@ -6,6 +6,6 @@ def test_iter_lazyfile(tmpdir):
+     p = tmpdir.mkdir("testdir").join("testfile")
+     p.write("\n".join(expected))
+     with p.open() as f:
+-        with click.utils.LazyFile(f.name) as lf:
++        with click.utils._LazyFile(f.name) as lf:
+             for e_line, a_line in zip(expected, lf, strict=False):
+                 assert e_line == a_line.strip()
+diff --git a/tests/test_utils/test_make_default_short_help.py b/tests/test_utils/test_make_default_short_help.py
+index cb9886c..c2a1f8e 100644
+--- a/tests/test_utils/test_make_default_short_help.py
++++ b/tests/test_utils/test_make_default_short_help.py
+@@ -35,5 +35,5 @@ def test_make_default_short_help(value, max_length, alter, expect):
+     if alter:
+         value = alter(value)
+ 
+-    out = click.utils.make_default_short_help(value, max_length)
++    out = click.utils._make_default_short_help(value, max_length)
+     assert out == expect

@@ -1,5 +1,63 @@
 # Changelog
 
+## 2026-12-05
+
+### Added
+- Baseline-vs-reference execution: feature tests run on the unfixed baseline before the solution patch, and baseline rows are stored separately from reference rows.
+- `execution.capture_baseline` setting and `CODEFORGE_CAPTURE_BASELINE` environment override (enabled by default).
+- `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference|baseline`, scoped to `generated_tasks/`.
+- Distinct `timeout`, `infrastructure_error`, and `skipped` execution statuses across execution, validation, reporting, and frontend badges.
+- Baseline comparison table and saved-log links in the frontend test view.
+- JSON `execution_summary` and expanded CSV export with baseline/reference rows, failure reasons, durations, gate evidence, and Harbor details.
+- Frozen `task_f67c2bb6c2` Harbor fixture, CI Docker Oracle trial workflow, and trial-summary artifact writer.
+- All 25 Harbor packages regenerated with target-scoped verifiers, `package_hash`, and `verification_targets`; 25/25 lint passed with 0 findings.
+- Real Harbor `0.25` eval-level `reward_stats` parsing and parser tests.
+- Frontend Harbor execution history now renders real reward, environment, run ID, timestamps, evidence URL, detail, and logs.
+
+### Changed
+- Gate 7 (`reference_tests`) now requires a passing reference run plus baseline evidence showing that at least one feature test fails before the fix.
+- An all-pass baseline is reported as `failed` with an explicit "does not demonstrate the missing behaviour" reason instead of being accepted.
+- Budget-exhausted tests are recorded as `not_run`; timeouts and environment failures are no longer collapsed into assertion failures.
+- Local executions are serialized with a non-blocking lock; concurrent requests return `409 test_execution_unavailable`.
+- Completion audit, final report, and remaining-work plan moved under `docs/`.
+- `task_f67c2bb6c2` is now fully validated: CI Docker Oracle trial reward `1.0`, all eight gates passed, report status `passed`.
+- Test count updated to 85.
+
+### Fixed
+- Pytest no longer collects `TestExecutionService` as a test class.
+- Harbor lint and Harbor trial are reported separately; lint-only evidence leaves the Harbor gate `not_run` instead of implying success.
+
+## 2026-12-04
+
+### Added
+- Reference extraction: split the evidence diff into production and test patches, materialise them in a detached worktree, and verify the patched files against the evidence commit.
+- `solution.patch`, `tests.patch`, and `metadata.json` artifacts per task, with five recorded checks.
+- Test plan extraction into feature, regression, and negative rows; every row starts as `not_run`.
+- `GET/POST /api/tasks/{task_id}/reference`, `codeforge reference <task_id>`, and `--limit` batch extraction.
+- Reference UI: task picker, extract/re-extract action, patch preview, and test-plan display.
+- `docs/REFERENCE_SOLUTIONS.md` with the extraction rules, checks, API/CLI contract, and real run facts.
+- Opt-in local reference-test execution with isolated environment variables, worktrees, and time/log/test budgets.
+- Eight-gate validation snapshot and per-task JSON reporting with exact export.
+- Harbor v0.25.0 package generation, version-gated lint, and opt-in Docker execution path.
+- Generated and linted all 25 Harbor packages; `harbor lint` passed 25/25 with zero findings.
+- `docs/HARBOR.md` with package layout, lint decisions, verified lint evidence, and execution gates.
+- README rewritten as the project entry point with architecture, commands, verified evidence, API surface, gates, and limits.
+
+### Changed
+- `reference_solutions` capability is now enabled; Harbor execution remains runtime-dependent and disabled by default.
+- API contracts now match live responses for meta runtime readiness, reference test plans, eight-gate validation, Harbor packages, and reports.
+- Frontend cache token bumped to `v=0.1.4`.
+- Test suite now covers reference extraction, execution limits, validation, Harbor packaging, and reporting.
+- Harbor tasks now use a separate verifier sandbox and pin `pytest==9.0.2` in the generated image.
+
+### Fixed
+- Patch context lines were being stripped by `run_git`; patch-fidelity reads now keep whitespace intact.
+- New files created by `git apply` were invisible to the tree check; extraction now stages touched files before comparing.
+- POSIX-absolute test paths are rejected on Windows instead of slipping through as root-relative paths.
+- Windows cannot set POSIX executable bits, so Harbor script-mode assertions are platform-aware; generated scripts still run in Linux containers.
+- `index.html` was re-saved as UTF-8 without a BOM after mixed encoding crept into the status text.
+- Harbor lint findings for an unpinned pytest dependency and a shared verifier sandbox were fixed; the meta capability test now follows real runtime readiness instead of a hard-coded snapshot.
+
 ## 2026-12-03
 
 ### Added

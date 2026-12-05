@@ -164,12 +164,31 @@ function badge(status, label) {
     not_generated: ["badge", "dot-muted"],
     not_analyzed: ["badge", "dot-muted"],
     unselected: ["badge", "dot-muted"],
+    skipped: ["badge-warning", "dot-warn"],
+    timeout: ["badge-warning", "dot-warn"],
+    infrastructure_error: ["badge-danger", "dot-danger"],
     sample: ["badge-warning", "dot-warn"],
     duplicate: ["badge-warning", "dot-warn"],
+    strong: ["badge-success", "dot-ok"],
+    weak: ["badge-warning", "dot-warn"],
+    rejected: ["badge-danger", "dot-danger"],
+    not_assessed: ["badge", "dot-muted"],
   };
   const [cls, dot] = map[status] || ["badge", "dot-muted"];
   const text = label || String(status).replace(/_/g, " ");
   return `<span class="badge ${cls}"><span class="dot ${dot}" aria-hidden="true"></span>${esc(text)}</span>`;
+}
+
+function qualityBadge(task) {
+  const quality = task?.quality;
+  if (!quality) return badge("not_assessed", "not assessed");
+  const label = `${quality.classification || "weak"} · ${quality.quality_score ?? "?"}/100`;
+  return `<span title="${esc((quality.rejection_reasons || []).join("; "))}">${badge(quality.classification || "weak", label)}</span>`;
+}
+
+function endpointErrorBanner() {
+  if (!state.endpointErrors?.length) return "";
+  return `<div class="callout callout-error">${icon("warning")}<span><strong>Some endpoints failed.</strong><ul class="list">${state.endpointErrors.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></span></div>`;
 }
 
 function sourceLabel(source) {
@@ -206,7 +225,7 @@ async function api(path, options = {}) {
 }
 
 function emptyTests() {
-  return { feature: [], regression: [], negative: [] };
+  return { feature: [], regression: [], negative: [], baseline: [] };
 }
 
 async function load() {
@@ -237,7 +256,6 @@ async function load() {
     ["repositories", "/api/repositories"],
     ["candidates", `/api/candidates?repository_id=${encodeURIComponent(document.getElementById("repository-select")?.value || "click")}`],
     ["tasks", "/api/tasks"],
-    ["validation", "/api/validation/task_001"],
     ["harbor", "/api/harbor/packages"],
     ["reports", "/api/reports"],
   ];
@@ -249,39 +267,34 @@ async function load() {
     if (result.status === "fulfilled") data[key] = result.value;
     else state.endpointErrors.push(`${key}: ${result.reason.message}`);
   });
-  if (!data.validation?.items?.length) {
-    const gates = await api("/api/validation/task_001").catch(() => null);
-    if (gates) data.validation = gates;
-  }
-
   state.data = data;
   if (!data.tasks?.items?.some((item) => item.id === state.taskId)) {
     state.taskId = data.tasks?.items?.[0]?.id || null;
   }
-  await loadReference();
+  await loadTaskDetails(state.taskId);
   state.loading = false;
   render();
 }
 
-async function loadReference(taskId = state.taskId) {
-  if (!taskId || !state.meta?.capabilities?.reference_solutions) {
+async function loadTaskDetails(taskId = state.taskId) {
+  if (!taskId || !state.data) {
     state.reference = null;
+    state.referenceError = null;
+    if (state.data) { state.data.tests = emptyTests(); state.data.validation = { items: [], status: "not_run", source: "pipeline" }; }
     return;
   }
-  try {
-    const reference = await api(`/api/tasks/${encodeURIComponent(taskId)}/reference`);
-    if (state.taskId !== taskId) return;
-    state.reference = reference;
-    state.referenceError = null;
-    state.data.tests = reference.tests || emptyTests();
-  } catch (error) {
-    if (state.taskId !== taskId) return;
-    state.reference = null;
-    state.referenceError = error.status && error.status !== 404 ? error.message : null;
-    state.data.tests = emptyTests();
-  }
+  const results = await Promise.allSettled([
+    api("/api/tasks/" + encodeURIComponent(taskId) + "/reference"),
+    api("/api/tests/" + encodeURIComponent(taskId)),
+    api("/api/validation/" + encodeURIComponent(taskId)),
+  ]);
+  if (state.taskId !== taskId) return;
+  if (results[0].status === "fulfilled") { state.reference = results[0].value; state.referenceError = null; }
+  else { state.reference = null; state.referenceError = results[0].reason.status && results[0].reason.status !== 404 ? results[0].reason.message : null; }
+  const tests = results[1].status === "fulfilled" ? results[1].value : {};
+  state.data.tests = { ...emptyTests(), ...tests };
+  state.data.validation = results[2].status === "fulfilled" ? results[2].value : { items: [], status: "not_run", source: "pipeline" };
 }
-
 function currentTask() {
   const all = tasks();
   return all.find((item) => item.id === state.taskId) || all[0] || null;
@@ -353,27 +366,34 @@ function renderLoading() {
 
 function renderDashboard() {
   const repo = repositories()[0];
-  const validated = tasks().filter((task) => task.status === "validated").length;
-  const failed = tasks().filter((task) => task.status === "failed").length;
-  const canRun = Boolean(state.meta?.capabilities?.pipeline);
+  const allTasks = tasks();
+  const validated = allTasks.filter((task) => task.status === "validated").length;
+  const rejectedIds = new Set(allTasks.filter((task) => task.status === "failed" || task.quality?.classification === "rejected").map((task) => task.id));
+  const strongQuality = allTasks.filter((task) => task.quality?.classification === "strong").length;
+  const gateRows = gates().length ? gates() : GATES;
+  const passedGates = gateRows.filter((gate) => gate.status === "passed").length;
+  const failedGates = gateRows.filter((gate) => gate.status === "failed").length;
+  const canRun = Boolean(state.meta?.capabilities?.eight_gate_validation) && allTasks.length > 0;
+  const recentReports = [...reports()].sort((left, right) => String(right.generated_at || "").localeCompare(String(left.generated_at || ""))).slice(0, 5);
 
   return `${pageHead("Dashboard", "Eight validation gates must be backed by real evidence before any task is shown as validated.",
-    `<button class="btn btn-primary" data-action="run-pipeline" ${canRun ? "" : "disabled aria-disabled=true title='Backend pipeline is not connected'"}>${icon("arrow")}Run pipeline</button>`)}
+    `<button class="btn btn-primary" data-action="run-validation" ${canRun ? "" : "disabled aria-disabled=true title='Generate a task before running validation'"}>${icon("arrow")}Run validation</button>`)}
     <div class="stack">
       <div class="metric-grid">
         <div class="metric"><div class="metric-label">Task candidates</div><div class="metric-value">${candidates().length}</div><div class="metric-note">${esc(sourceLabel(state.data?.candidates?.source))}</div></div>
-        <div class="metric"><div class="metric-label">Validated tasks</div><div class="metric-value">${validated}</div><div class="metric-note">Evidence required per task</div></div>
-        <div class="metric"><div class="metric-label">Failed validations</div><div class="metric-value">${failed}</div><div class="metric-note">Failures are never hidden</div></div>
+        <div class="metric"><div class="metric-label">Generated tasks</div><div class="metric-value">${allTasks.length}</div><div class="metric-note">${strongQuality} strong quality assessment(s)</div></div>
+        <div class="metric"><div class="metric-label">Validated tasks</div><div class="metric-value">${validated}</div><div class="metric-note">All eight gates passed</div></div>
+        <div class="metric"><div class="metric-label">Rejected / failed</div><div class="metric-value">${rejectedIds.size}</div><div class="metric-note">Quality rejection or failed validation</div></div>
         <div class="metric"><div class="metric-label">Baseline commit</div><div class="metric-value small mono">${repo ? esc(repo.baseline_commit || "not pinned") : "no repository"}</div><div class="metric-note">${repo ? esc(repo.name) : "add a repository"}</div></div>
       </div>
 
       <div class="two-col">
         <section class="panel">
-          <div class="panel-head"><div><h3>Validation sequence</h3><p>Step status comes from saved run evidence</p></div>${badge("not_run", "0 of 8 complete")}</div>
-          <div class="pipeline-rail">${(gates().length ? gates() : GATES).map((gate, index) => `
+          <div class="panel-head"><div><h3>Validation sequence</h3><p>Step status comes from saved run evidence</p></div>${badge(failedGates ? "failed" : passedGates === 8 ? "passed" : "not_run", `${passedGates} of 8 complete`)}</div>
+          <div class="pipeline-rail">${gateRows.map((gate, index) => `
             <div class="gate">
               <span class="gate-index">${index + 1}</span>
-              <div><div class="gate-title">${esc(gate.title || gate.name || "Validation step")}</div><div class="gate-meta">${esc(gate.meta || gate.description || "not recorded")}</div></div>
+              <div><div class="gate-title">${esc(gate.title || gate.name || "Validation step")}</div><div class="gate-meta">${esc(gate.meta || gate.description || gate.detail || "not recorded")}</div></div>
               ${badge(gate.status || "not_run")}
             </div>`).join("")}</div>
         </section>
@@ -395,8 +415,8 @@ function renderDashboard() {
       </div>
 
       <section class="panel">
-        <div class="panel-head"><div><h3>Recent pipeline executions</h3><p>Only completed runs appear here</p></div></div>
-        ${emptyState("No execution recorded", "Run the generation pipeline to create a timestamped execution record with logs.")}
+        <div class="panel-head"><div><h3>Recent reports</h3><p>Generated report snapshots only</p></div></div>
+        ${recentReports.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Status</th><th>Generated</th><th>Export</th></tr></thead><tbody>${recentReports.map((report) => `<tr><td class="mono">${esc(report.task_id)}</td><td>${badge(report.status || "not_generated")}</td><td class="mono">${esc(report.generated_at || "unknown")}</td><td><button class="btn btn-ghost" data-action="export" data-task-id="${esc(report.task_id)}">${icon("download")}JSON</button></td></tr>`).join("")}</tbody></table></div>` : emptyState("No report recorded", "Run validation or execution to create a timestamped report.")}
       </section>
     </div>`;
 }
@@ -517,8 +537,8 @@ function renderGeneration() {
     <div class="two-col">
       <div class="stack">
         <section class="panel"><div class="panel-head"><div><h3>Generated tasks</h3><p>${allTasks.length} task(s) stored</p></div>${taskPicker()}</div>
-          <div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Inspect</th></tr></thead><tbody>
-            ${allTasks.length ? allTasks.map((item) => `<tr class="${item.id === task?.id ? "is-selected" : ""}"><td class="mono">${esc(item.id)}</td><td class="primary-cell">${esc(item.title)}</td><td>${badge(item.status || "generated")}</td><td><button class="btn btn-ghost" data-action="inspect-task" data-task-id="${esc(item.id)}">Open</button></td></tr>`).join("") : `<tr><td colspan="4">${emptyState("No tasks generated", "Select candidates and run generation to create structured tasks.")}</td></tr>`}
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Quality</th><th>Inspect</th></tr></thead><tbody>
+            ${allTasks.length ? allTasks.map((item) => `<tr class="${item.id === task?.id ? "is-selected" : ""}"><td class="mono">${esc(item.id)}</td><td class="primary-cell">${esc(item.title)}${item.quality?.rejection_reasons?.length ? `<div class="muted small">${esc(item.quality.rejection_reasons.join("; "))}</div>` : ""}</td><td>${badge(item.status || "generated")}<div class="muted small">${item.execution_status ? `execution ${esc(item.execution_status)}` : "execution not run"}</div></td><td>${qualityBadge(item)}</td><td><button class="btn btn-ghost" data-action="inspect-task" data-task-id="${esc(item.id)}">Open</button></td></tr>`).join("") : `<tr><td colspan="5">${emptyState("No tasks generated", "Select candidates and run generation to create structured tasks.")}</td></tr>`}
           </tbody></table></div>
         </section>
         <section class="panel"><div class="panel-head"><div><h3>Selected candidates</h3><p>${selected.length} queued for generation</p></div><button class="btn btn-primary" data-action="generate" ${canGenerate ? "" : `disabled aria-disabled=true title='${gateHint}'`}>Generate task package</button></div>
@@ -526,7 +546,7 @@ function renderGeneration() {
             ${selected.length ? selected.map((item) => `<tr><td class="mono">${esc(item.id)}</td><td class="primary-cell">${esc(item.title)}</td><td class="mono">${esc(item.evidence_commit)}</td></tr>`).join("") : `<tr><td colspan="3">${emptyState("No candidates selected", "Select candidates in Task Discovery.")}</td></tr>`}
           </tbody></table></div>
         </section>
-        <section class="panel"><div class="panel-head"><div><h3>Requirements preview</h3><p>${task ? esc(task.id) : "No task available"}</p></div>${task ? badge(task.status) : ""}</div>
+        <section class="panel"><div class="panel-head"><div><h3>Requirements preview</h3><p>${task ? esc(task.id) : "No task available"}</p></div>${task ? `${badge(task.status)} ${qualityBadge(task)}` : ""}</div>
           <div class="panel-body">${task ? `<ul class="list">${(task.requirements || []).map((item) => `<li>${esc(item)}</li>`).join("")}</ul>` : emptyState("No requirements yet", "Generation creates requirements from the selected evidence.")}</div>
         </section>
       </div>
@@ -565,10 +585,13 @@ function renderSolution() {
           <dl class="detail-grid">
             <div class="kv"><dt>Baseline commit</dt><dd class="mono">${esc(task?.baseline_commit || "not pinned")}</dd></div>
             <div class="kv"><dt>Prepared at</dt><dd class="mono">${esc(reference?.prepared_at || "not prepared")}</dd></div>
-            <div class="kv"><dt>Feature tests</dt><dd>${tests.feature.length} extracted · not run</dd></div>
-            <div class="kv"><dt>Regression tests</dt><dd>${tests.regression.length} extracted · not run</dd></div>
-            <div class="kv"><dt>Negative tests</dt><dd>${tests.negative.length} extracted · not run</dd></div>
-            <div class="kv"><dt>Execution evidence</dt><dd>${badge("not_run", "not executed")}</dd></div>
+            <div class="kv"><dt>Feature tests</dt><dd>${tests.feature.length} extracted ${badge(aggregateStatus(tests.feature))}</dd></div>
+            <div class="kv"><dt>Regression tests</dt><dd>${tests.regression.length} extracted ${badge(aggregateStatus(tests.regression))}</dd></div>
+            <div class="kv"><dt>Negative tests</dt><dd>${tests.negative.length} extracted ${badge(aggregateStatus(tests.negative))}</dd></div>
+            <div class="kv"><dt>Reference execution</dt><dd>${badge(aggregateStatus([...(tests.feature || []), ...(tests.regression || []), ...(tests.negative || [])]))}</dd></div>
+            <div class="kv"><dt>Baseline comparison</dt><dd>${badge(baselineStatus(tests.baseline || []))}</dd></div>
+            <div class="kv"><dt>Task / execution</dt><dd>${badge(task?.status || "generated")} ${task?.execution_status ? badge(task.execution_status) : badge("not_run", "execution not run")}</dd></div>
+            <div class="kv"><dt>Quality assessment</dt><dd>${qualityBadge(task)}</dd></div>
           </dl>
         </div></section>
         <section class="panel"><div class="panel-head"><div><h3>Files changed</h3><p>Repository-relative paths only</p></div></div><div class="panel-body">${changed.length ? `<ul class="list">${changed.map((file) => `<li class="mono">${esc(file)}</li>`).join("")}</ul>` : emptyState("No files changed", "The reference patch is created in an isolated working copy.")}</div></section>
@@ -576,69 +599,127 @@ function renderSolution() {
     </div>`;
 }
 
-function testRows() {
-  const rows = state.data?.tests?.[state.testTab] || [];
-  if (!rows.length) return `<tr><td colspan="4">${emptyState("No tests recorded", "Test generation has not produced this category yet.")}</td></tr>`;
-  return rows.map((test) => `<tr><td class="mono">${esc(test.id)}</td><td class="primary-cell">${esc(test.name)}</td><td>${esc(test.expected)}</td><td>${badge(test.status || "not_run")}</td></tr>`).join("");
+function aggregateStatus(rows) {
+  if (!rows.length) return "not_run";
+  if (rows.some((row) => row.status === "infrastructure_error")) return "infrastructure_error";
+  if (rows.some((row) => row.status === "timeout")) return "timeout";
+  if (rows.some((row) => row.status === "failed")) return "failed";
+  if (rows.every((row) => row.status === "passed")) return "passed";
+  return "not_run";
+}
+
+function baselineStatus(rows) {
+  if (!rows.length) return "not_run";
+  if (rows.some((row) => row.status === "infrastructure_error")) return "infrastructure_error";
+  if (rows.some((row) => row.status === "timeout")) return "timeout";
+  if (rows.every((row) => row.status === "failed")) return "passed";
+  if (rows.some((row) => row.status === "passed")) return "failed";
+  return "not_run";
+}
+
+function testRows(rows = state.data?.tests?.[state.testTab] || [], phase = "reference") {
+  if (!rows.length) return `<tr><td colspan="5">${emptyState("No tests recorded", "Test generation has not produced this category yet.")}</td></tr>`;
+  return rows.map((test) => {
+    const label = test.name || test.file || test.id;
+    const failure = test.failure_reason ? ` <span class="muted small">${esc(test.failure_reason)}</span>` : "";
+    const log = test.log_path
+      ? `<a class="mono" href="/api/tasks/${encodeURIComponent(state.taskId)}/logs/${encodeURIComponent(test.id)}?phase=${phase}" target="_blank" rel="noopener">log</a>`
+      : `<span class="muted small">none</span>`;
+    return `<tr><td class="mono">${esc(test.id)}</td><td class="primary-cell">${esc(label)}${failure}</td><td>${esc(test.expected)}</td><td>${badge(test.status || "not_run")}</td><td>${log}</td></tr>`;
+  }).join("");
 }
 
 function renderTests() {
   const tabs = [["feature", "Feature tests"], ["regression", "Regression tests"], ["negative", "Negative / boundary"]];
   const reference = currentReference();
+  const task = currentTask();
   const demo = Boolean(window.CODEFORGE_DEMO);
-  const canExtract = !demo && Boolean(state.meta?.capabilities?.reference_solutions) && Boolean(currentTask());
+  const executionEnabled = Boolean(state.meta?.capabilities?.local_test_execution_enabled);
+  const canExtract = !demo && Boolean(state.meta?.capabilities?.reference_solutions) && Boolean(task);
   const extractButton = canExtract
     ? `<button class="btn btn-primary" data-action="extract-reference" ${state.referenceLoading ? "disabled aria-disabled=true" : ""}>${icon("arrow")}${state.referenceLoading ? "Extracting…" : "Extract reference"}</button>`
     : "";
   const sourceNote = reference
-    ? `Test plan extracted from the evidence diff at ${esc(reference.prepared_at)}. Nothing here has executed.`
+    ? `Test plan extracted from the evidence diff at ${esc(reference.prepared_at)}. Execution statuses below are updated only after a run.`
     : "Tests appear after the reference solution is extracted. No execution is claimed before that.";
-  return `${pageHead("Test Management", "Tests assert behaviour. File-existence checks alone are not accepted as evidence.", `${taskPicker()}${extractButton}`)}
+  const executionNote = executionEnabled
+    ? ""
+    : `<div class="callout">${icon("warning")}<span><strong>Local execution is disabled.</strong> Set <code>execution.allow_local_execution: true</code> (or <code>CODEFORGE_ALLOW_LOCAL_EXECUTION=true</code>) only for repositories you trust.</span></div>`;
+  const activeRows = state.data?.tests?.[state.testTab] || [];
+  const baselineRows = state.data?.tests?.baseline || [];
+  const baselinePanel = baselineRows.length
+    ? `<section class="panel">
+        <div class="panel-head"><div><h3>Baseline comparison</h3><p>Changed feature/negative tests on the unfixed baseline; every row should fail</p></div>${badge(baselineStatus(baselineRows))}</div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Test ID</th><th>Behaviour checked</th><th>Expected result</th><th>Baseline run</th><th>Evidence</th></tr></thead><tbody>${testRows(baselineRows, "baseline")}</tbody></table></div>
+      </section>`
+    : "";
+  const runButton = task
+    ? `<button class="btn" data-action="execute-tests" ${executionEnabled ? "" : "disabled title='Local execution is disabled in config'"}>Run local tests</button><button class="btn" data-action="run-validation">Run validation</button>`
+    : "";
+  return `${pageHead("Test Management", "Tests assert behaviour. File-existence checks alone are not accepted as evidence.", `${taskPicker()}${extractButton}${runButton}`)}
     <section class="panel">
       <div class="tabs" role="tablist" aria-label="Test categories">${tabs.map(([key, label]) => `<button class="tab" role="tab" aria-selected="${state.testTab === key}" data-action="tab" data-tab="${key}">${label}</button>`).join("")}</div>
-      <div class="panel-body"><p class="muted small">${sourceNote}</p></div>
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>Test ID</th><th>Behaviour checked</th><th>Expected result</th><th>Last run</th></tr></thead><tbody>${testRows()}</tbody></table></div>
+      <div class="panel-body"><p class="muted small">${sourceNote}</p><p class="muted small">Reference execution: ${badge(aggregateStatus(activeRows))}</p>${executionNote}</div>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Test ID</th><th>Behaviour checked</th><th>Expected result</th><th>Last run</th><th>Evidence</th></tr></thead><tbody>${testRows()}</tbody></table></div>
       <div class="panel-body"><div class="callout">${icon("warning")}<span>Execution results are written by the validation engine. A test that has not run never displays as passing.</span></div></div>
-    </section>`;
+    </section>
+    ${baselinePanel}`;
 }
 
 function renderHarbor() {
-  const command = "harbor lint ./generated_tasks/task_001";
-  return `${pageHead("Harbor Execution", "Packages target Harbor v0.25.0. Reward stays empty until Harbor produces it.")}
+  const task = currentTask();
+  const pkg = packages().find((item) => item.task_id === task?.id);
+  const caps = state.meta?.capabilities || {};
+  const command = pkg?.package_path ? "harbor lint " + pkg.package_path : "Generate a Harbor package first";
+  const actions = task
+    ? `${taskPicker()}<button class="btn btn-primary" data-action="harbor-generate" ${caps.harbor_package_generation ? "" : "disabled"}>Generate Harbor package</button>${pkg ? `<button class="btn" data-action="harbor-lint" ${caps.harbor_lint ? "" : "disabled title='Install pinned Harbor CLI'"}>Run Harbor lint</button><button class="btn" data-action="harbor-run" ${caps.harbor_execution ? "" : "disabled title='Enable Harbor execution and Docker'"}>Run reference trial</button>` : ""}`
+    : "";
+  return `${pageHead("Harbor Execution", "Generate a Harbor-compatible task, lint it with the pinned CLI, and run the reference solution inside Docker.", actions)}
     <div class="stack">
       <section class="panel"><div class="panel-head"><div><h3>Task packages</h3><p>Schema version and verification state</p></div></div>
-        <div class="table-wrap"><table class="data-table"><thead><tr><th>Package</th><th>Schema</th><th>Lint</th><th>Execution</th><th>Reward</th><th>Logs</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Package</th><th>Schema</th><th>Lint</th><th>Execution</th><th>Reward</th><th>Targets</th><th>Logs</th></tr></thead><tbody>
           ${packages().length ? packages().map((pkg) => `<tr>
-            <td class="primary-cell mono">${esc(pkg.name)}</td><td class="mono">${esc(pkg.schema_version)}</td><td>${badge(pkg.lint_status || "not_run")}</td><td>${badge(pkg.execution_status || "not_run")}</td><td class="mono">${pkg.reward == null ? "null" : esc(pkg.reward)}</td><td class="muted small">${(pkg.logs || []).length ? esc((pkg.logs || []).join(", ")) : "none recorded"}</td>
-          </tr>`).join("") : `<tr><td colspan="6">${emptyState("No packages generated", "Generate a task package to populate this table.")}</td></tr>`}
+            <td class="primary-cell mono">${esc(pkg.name)}<div class="muted small mono">${esc((pkg.package_hash || "no package hash").slice(0, 16))}</div></td><td class="mono">${esc(pkg.schema_version)}</td><td>${badge(pkg.lint_status || "not_run")}</td><td>${badge(pkg.execution_status || "not_run")}</td><td class="mono">${pkg.reward == null ? "null" : esc(pkg.reward)}</td><td class="mono">${(pkg.verification_targets || []).length}</td><td class="muted small">${(pkg.logs || []).length ? esc((pkg.logs || []).join(", ")) : "none recorded"}</td>
+          </tr>`).join("") : `<tr><td colspan="7">${emptyState("No packages generated", "Generate a task package to populate this table.")}</td></tr>`}
         </tbody></table></div>
       </section>
       <div class="two-col">
         <section class="panel"><div class="panel-head"><div><h3>Verification command</h3><p>Copy exactly as generated</p></div><button class="btn btn-ghost" data-action="copy" data-command="${esc(command)}">${icon("copy")}Copy</button></div><div class="panel-body"><pre class="code-block">${esc(command)}</pre><div class="message" id="copy-message" role="status"></div></div></section>
-        <section class="panel"><div class="panel-head"><div><h3>Execution history</h3><p>Harbor trials only</p></div></div>${emptyState("No Harbor trial recorded", "The runner becomes available when Docker and Harbor v0.25.0 are installed.")}</section>
+        <section class="panel"><div class="panel-head"><div><h3>Execution history</h3><p>Harbor trials only</p></div></div>${pkg && pkg.execution_status && pkg.execution_status !== "not_run" ? `<div class="panel-body"><dl class="kv">
+          <div class="kv"><dt>Status</dt><dd>${badge(pkg.execution_status)}</dd></div>
+          <div class="kv"><dt>Reward</dt><dd class="mono">${pkg.reward == null ? "null" : esc(pkg.reward)}</dd></div>
+          <div class="kv"><dt>Environment</dt><dd>${esc(pkg.execution_environment || "not recorded")}</dd></div>
+          <div class="kv"><dt>Run</dt><dd class="mono">${esc(pkg.run_id || "not recorded")}</dd></div>
+          <div class="kv"><dt>Started</dt><dd class="mono">${esc(pkg.trial_started_at || pkg.executed_at || "not recorded")}</dd></div>
+          <div class="kv"><dt>Finished</dt><dd class="mono">${esc(pkg.trial_finished_at || pkg.executed_at || "not recorded")}</dd></div>
+          <div class="kv"><dt>Evidence</dt><dd class="mono">${esc(pkg.execution_url || "not recorded")}</dd></div>
+        </dl><pre class="code-block">${esc(pkg.execution_detail || "No execution detail recorded.")}</pre><ul class="list">${(pkg.logs || []).map((log) => `<li class="mono">${esc(log)}</li>`).join("") || "<li>No logs recorded.</li>"}</ul></div>` : emptyState("No Harbor trial recorded", "The runner becomes available when Docker and Harbor v0.25.0 are installed.")}</section>
       </div>
     </div>`;
 }
 
-function reportJson() {
-  const report = reports()[0] || {
+function reportBody(record) {
+  return record?.body || record || {
     source: "pipeline",
     status: "not_generated",
     generated_at: null,
     note: "No report has been generated.",
   };
-  return JSON.stringify(report, null, 2);
+}
+
+function reportJson() {
+  return JSON.stringify(reportBody(reports()[0]), null, 2);
 }
 
 function renderReports() {
-  return `${pageHead("Reports", "Export the exact JSON record; no summary is rendered that the report does not contain.")}
+  return `${pageHead("Reports", "Export the exact stored report body; the API wrapper is not presented as evidence.")}
     <div class="two-col">
       <section class="panel"><div class="panel-head"><div><h3>Generated reports</h3><p>${reports().length} available</p></div></div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Status</th><th>Generated</th><th>Export</th></tr></thead><tbody>
-          ${reports().length ? reports().map((report) => `<tr><td class="primary-cell mono">${esc(report.task_id || "unknown")}</td><td>${badge(report.status || "not_generated")}</td><td class="mono">${esc(report.generated_at || "not generated")}</td><td><button class="btn btn-ghost" data-action="export">${icon("download")}Export JSON</button></td></tr>`).join("") : `<tr><td colspan="4">${emptyState("No reports", "Reports are written after validation completes.")}</td></tr>`}
+          ${reports().length ? reports().map((report) => `<tr><td class="primary-cell mono">${esc(report.task_id || "unknown")}</td><td>${badge(report.status || "not_generated")}</td><td class="mono">${esc(report.generated_at || "not generated")}</td><td><button class="btn btn-ghost" data-action="export" data-format="json" data-task-id="${esc(report.task_id)}">${icon("download")}JSON</button> <button class="btn btn-ghost" data-action="export" data-format="csv" data-task-id="${esc(report.task_id)}">${icon("download")}CSV</button></td></tr>`).join("") : `<tr><td colspan="4">${emptyState("No reports", "Reports are written after validation completes.")}</td></tr>`}
         </tbody></table></div>
       </section>
-      <section class="panel"><div class="panel-head"><div><h3>JSON preview</h3><p>Read-only view of selected report</p></div>${badge(state.data?.reports?.source || "not_run")}</div><pre class="code-block">${esc(reportJson())}</pre></section>
+      <section class="panel"><div class="panel-head"><div><h3>Report body preview</h3><p>Read-only view of the first stored report</p></div>${badge(state.data?.reports?.source || "not_run")}</div><pre class="code-block">${esc(reportJson())}</pre></section>
     </div>`;
 }
 
@@ -669,7 +750,7 @@ function render() {
       harbor: renderHarbor,
       reports: renderReports,
     };
-    main.innerHTML = views[state.route]();
+    main.innerHTML = endpointErrorBanner() + views[state.route]();
   }
 }
 
@@ -684,18 +765,44 @@ function setMessage(text, kind = "") {
   document.getElementById("status-text").textContent = text;
 }
 
-function downloadReport() {
-  const blob = new Blob([reportJson()], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
+function demoReportCsv(report) {
+  const body = reportBody(report);
+  const rows = [["section", "field", "value"], ["report", "task_id", body.task_id], ["report", "status", body.status], ["report", "generated_at", body.generated_at]];
+  for (const [group, counts] of Object.entries(body.tests || {})) {
+    if (counts && typeof counts === "object") rows.push([`tests:${group}`, "total", counts.total ?? counts]);
+  }
+  for (const item of body.validation?.items || []) rows.push(["gate", item.id, item.status]);
+  return rows.map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\n") + "\n";
+}
+
+async function downloadReport(taskId, format = "json") {
+  const report = reports().find((item) => item.task_id === taskId);
+  if (!report) { setMessage("No report exists for this task", "error"); return; }
   const prefix = window.CODEFORGE_DEMO ? "sample-" : "";
+  const filename = `${prefix}codeforge-${String(taskId || "report").replace(/[^a-zA-Z0-9_-]+/g, "_")}-report.${format}`;
+  let content;
+  let type;
+  if (window.CODEFORGE_DEMO) {
+    content = format === "csv" ? demoReportCsv(report) : JSON.stringify(reportBody(report), null, 2);
+    type = format === "csv" ? "text/csv" : "application/json";
+  } else {
+    const response = await fetch(`/api/reports/${encodeURIComponent(taskId)}/download?format=${encodeURIComponent(format)}`, { headers: { Accept: "*/*" } });
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => null);
+      throw new Error(errorBody?.error?.message || `${response.status} ${response.statusText}`);
+    }
+    content = await response.text();
+    type = response.headers.get("content-type") || (format === "csv" ? "text/csv" : "application/json");
+  }
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement("a");
   link.href = url;
-  link.download = `${prefix}codeforge-report.json`;
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
-  setMessage("Report exported as JSON", "ok");
+  setMessage(`Report exported as ${format.toUpperCase()}`, "ok");
 }
 
 async function handleAction(event) {
@@ -719,7 +826,7 @@ async function handleAction(event) {
       state.reference = null;
       state.referenceError = null;
       state.data.tests = emptyTests();
-      await loadReference();
+      await loadTaskDetails(state.taskId)
       state.route = "solution";
       if (location.hash !== "#/solution") location.hash = "#/solution";
       render();
@@ -753,7 +860,11 @@ async function handleAction(event) {
       load();
       break;
     case "export":
-      downloadReport();
+      try {
+        await downloadReport(target.dataset.taskId, target.dataset.format || "json");
+      } catch (error) {
+        setMessage(`Report export failed: ${error.message}`, "error");
+      }
       break;
     case "copy":
       try {
@@ -800,9 +911,58 @@ async function handleAction(event) {
       }
       break;
     }
-    case "run-pipeline":
-      setMessage("Pipeline execution is not connected to this frontend build", "error");
-      break;
+    case "run-validation": {
+      const task = currentTask(); if (!task) return;
+      setMessage("Running eight validation gates for " + task.id + "…");
+      try {
+        const result = await api("/api/validation/" + encodeURIComponent(task.id) + "/run", { method: "POST" });
+        state.data.validation = { items: result.items, status: result.status, source: "pipeline" };
+        state.data.tasks = await api("/api/tasks"); state.data.reports = await api("/api/reports");
+        setMessage("Validation " + result.status + ": " + result.passed + "/" + result.total + " passed, " + result.failed + " failed, " + result.not_run + " not run", result.status === "passed" ? "ok" : "error");
+      } catch (error) { setMessage("Validation failed to run: " + error.message, "error"); }
+      render(); break;
+    }
+    case "execute-tests": {
+      const task = currentTask(); if (!task || !state.meta?.capabilities?.local_test_execution_enabled) return;
+      setMessage("Executing extracted tests for " + task.id + "…");
+      try {
+        const result = await api("/api/tasks/" + encodeURIComponent(task.id) + "/execute", { method: "POST" });
+        await loadTaskDetails(task.id); state.data.tasks = await api("/api/tasks"); state.data.reports = await api("/api/reports");
+        const summary = result.summary || {};
+        const baselineRows = result.baseline_feature || [];
+        const baselineFailures = baselineRows.filter((row) => row.status === "failed").length;
+        const baselineNote = baselineRows.length ? `; baseline failures ${baselineFailures}/${baselineRows.length}` : "; baseline not captured";
+        setMessage("Local execution " + result.status + ": " + (summary.passed || 0) + "/" + (summary.total || 0) + " passed" + baselineNote, result.status === "passed" ? "ok" : "error");
+      } catch (error) { setMessage("Test execution failed: " + error.message, "error"); }
+      render(); break;
+    }
+    case "harbor-generate": {
+      const task = currentTask(); if (!task) return;
+      setMessage("Generating Harbor package for " + task.id + "…");
+      try { await api("/api/harbor/packages/" + encodeURIComponent(task.id), { method: "POST" }); state.data.harbor = await api("/api/harbor/packages"); setMessage("Harbor task package generated", "ok"); }
+      catch (error) { setMessage("Harbor package generation failed: " + error.message, "error"); }
+      render(); break;
+    }
+    case "harbor-lint": {
+      const task = currentTask(); if (!task) return;
+      setMessage("Linting Harbor package for " + task.id + "…");
+      try { const result = await api("/api/harbor/packages/" + encodeURIComponent(task.id) + "/lint", { method: "POST" }); state.data.harbor = await api("/api/harbor/packages"); setMessage(result.lint_status === "passed" ? "Harbor lint passed" : "Harbor lint failed: " + (result.lint_detail || "see saved logs"), result.lint_status === "passed" ? "ok" : "error"); }
+      catch (error) { setMessage("Harbor lint unavailable: " + error.message, "error"); }
+      render(); break;
+    }
+    case "harbor-run": {
+      const task = currentTask(); if (!task) return;
+      setMessage("Starting isolated Harbor reference trial for " + task.id + "…");
+      try {
+        const result = await api("/api/harbor/packages/" + encodeURIComponent(task.id) + "/run", { method: "POST" });
+        state.data.harbor = await api("/api/harbor/packages");
+        const validation = await api("/api/validation/" + encodeURIComponent(task.id) + "/run", { method: "POST" });
+        state.data.validation = { items: validation.items, status: validation.status, source: "pipeline" };
+        state.data.tasks = await api("/api/tasks"); state.data.reports = await api("/api/reports");
+        setMessage("Harbor trial " + result.execution_status + ": reward " + (result.reward ?? "not recorded") + "; validation " + validation.status, result.execution_status === "passed" ? "ok" : "error");
+      } catch (error) { setMessage("Harbor trial could not run: " + error.message, "error"); }
+      render(); break;
+    }
     default:
       break;
   }
@@ -823,7 +983,7 @@ document.addEventListener("change", async (event) => {
     state.reference = null;
     state.referenceError = null;
     state.data.tests = emptyTests();
-    await loadReference();
+    await loadTaskDetails(state.taskId);
     render();
     return;
   }

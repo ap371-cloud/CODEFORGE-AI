@@ -1,29 +1,32 @@
 # Development Status
 
-Last updated: Phase 6 complete — 2026-12-03
+Last updated: Harbor CI Docker Oracle trial, strict baseline, and docs reconciliation - 2026-12-05
 
 ## Current milestone
 
-All 25 discovered candidates are now generated tasks grounded in their evidence diffs. Reference-solution extraction and independent tests are next.
+All 25 discovered candidates are generated tasks, and reference extraction produced 25 oracle patch/test sets. All 25 Harbor v0.25.0 packages have now been regenerated with target-scoped verifier scripts, `package_hash`, and `verification_targets`; all 25 pass lint with 0 findings. Baseline-vs-reference execution now runs feature and negative tests on both trees: 3 tasks executed, 10 reference rows passed, and 7 baseline rows captured. Strict Gate 7 rejects `task_c4dd0cd968` and `task_34e513b402` because changed rows also pass on the baseline. Quality backfill assessed all 25 tasks: 9 strong, 12 weak, 4 rejected.
+
+The real Harbor Oracle trial now has execution evidence. The frozen `task_f67c2bb6c2` package ran on GitHub Actions Docker (`harbor 0.25.0`, Docker server `29.4.2`) and completed 1/1 trial with reward `1.0`; all eight gates pass and the task is `validated`. Local Windows Docker remains unavailable without a reboot, so this is CI evidence, not a local-runtime claim. One of 25 tasks is fully validated; the other 24 have no trial evidence.
 
 ## Modules
 
 | Area | State | Notes |
 | --- | --- | --- |
 | Product context / design brief | Complete | `PRODUCT.md`, pinned direction, surface brief |
-| API contracts | Complete | `docs/API_CONTRACTS.md`; repository, discovery, generation endpoints implemented |
+| API contracts | Complete | `docs/API_CONTRACTS.md`; repository, discovery, generation, reference, execution, validation, Harbor, and report endpoints documented |
 | Frontend pages | Complete | 8 hash-routed views in `frontend/` |
 | Frontend verification | Complete | Live-backend run: 8/8 routes, 0 console errors, no overflow at 1440px and 390px |
 | Python foundation | Complete | FastAPI app, config, models, logging, state store, CLI |
 | Repository manager | Complete | Catalog gate, clone, origin verification, detached baseline pin |
 | Repository analyzer | Complete | AST structure, source/test discovery, dependency metadata |
 | Feature discovery | Complete | History mining, structural checks, duplicate handling |
-| Task generator | Complete | Deterministic requirements and acceptance criteria from evidence diffs |
-| Reference solution + tests | Pending | Isolated worktrees, real execution |
-| Validation engine | Pending | 8-step validation sequence |
-| Harbor v0.25.0 integration | Pending | CLI pin + lint; execution blocked by missing Docker/WSL |
-| Reporting | Pending | Machine-readable JSON reports |
-| E2E / docs | Pending | Final gate |
+| Task generator | Complete | Deterministic requirements and added/modified test criteria from evidence diffs, linked to changed symbols |
+| Task quality | Complete | `quality.py` scores real diff symbols, test targets, evidence, diversity, duplicates; non-destructive CLI backfill |
+| Reference solution + tests | Implemented, baseline-compared | Extracted patches, context/docstring exclusion, class-qualified targets, bounded local runner, baseline feature/negative run |
+| Validation engine | Implemented | Evidence-backed eight-gate snapshot; every applicable feature/negative row must fail on baseline; regression-only plans rejected |
+| Harbor v0.25.0 integration | Implemented, CI-trial verified | 25/25 regenerated with target-scoped verifiers, package hash, and verification targets; 25/25 lint passed. A real Oracle trial on GitHub Actions Docker returned reward `1.0`; local Docker remains unavailable |
+| Reporting | Implemented | Per-task JSON report persistence; exact JSON and flattened CSV export |
+| E2E / docs | Complete | Offline fixture E2E in CI, full test suite, live frontend verification, pipeline docs reconciled |
 
 ## Completed in Phase 1/2
 
@@ -80,6 +83,36 @@ All 25 discovered candidates are now generated tasks grounded in their evidence 
 - Real run: 25 candidates → 25 tasks, all `generated`; 23 tasks carry at least one named test in acceptance criteria; no instruction contains the evidence SHA.
 - New tests for diff-derived requirements, named test criteria, evidence-SHA containment, determinism, and API generation wiring.
 
+## Completed in Phase 7
+
+- `src/codeforge/solutions.py` — splits the evidence diff into production and test patches, validates both in a detached worktree, stages new files before the tree comparison, and enumerates feature/regression/negative test rows.
+- `src/codeforge/service.py` — `ReferenceService` persists references and test plans; re-extraction clears stale execution evidence.
+- `src/codeforge/app.py` — `GET/POST /api/tasks/{task_id}/reference`; `reference_solutions` capability enabled.
+- `src/codeforge/main.py` — `reference <task_id>` and `reference --limit N` commands.
+- `frontend/assets/app.js` — task picker, extract/re-extract action, patch preview, and test-plan rendering.
+- `docs/REFERENCE_SOLUTIONS.md` — extraction rules, checks, API/CLI, real run, and limits.
+- Real run: 25/25 tasks extracted; all five checks passed for every task; 202 feature + 42 regression + 25 negative rows, all `not_run`.
+- Tests were not executed during extraction. A task remains `generated`.
+
+## Phase 8–10 implementation
+
+- Local reference-test execution is implemented in `execution.py` and `execution_service.py`; it is disabled by default, uses a disposable worktree, isolates environment variables, and enforces time/log/test budgets. Baseline capture is enabled by default and records feature-test outcomes before applying the solution.
+- Real local opt-in execution sample with baseline comparison: `task_f67c2bb6c2` reference 2/2 passed, baseline 1 failure; `task_c4dd0cd968` reference 4/4 passed, baseline 1 failure; `task_34e513b402` reference 4/4 passed, baseline 3/3 passed and is correctly rejected by gate 7.
+- Execution results use `passed`, `failed`, `timeout`, `not_run`, `skipped`, and `infrastructure_error`. Budget-exhausted tests remain `not_run` instead of being reported as failures.
+- `validation.py` produces the eight-gate evidence snapshot. Gate 7 requires a passed reference run plus baseline evidence showing that feature tests fail on the unfixed tree. Missing evidence stays `not_run`; only a complete pass can mark a task `validated`.
+- Saved logs are exposed through `GET /api/tasks/{task_id}/logs/{test_id}?phase=reference|baseline`, restricted to the generated-tasks directory.
+- `harbor.py` generates Harbor v0.25.0 task trees, runs version-gated lint when the CLI is available, and requires explicit opt-in plus Docker for execution. A zero CLI exit code alone is not treated as a successful trial.
+- Generated verifier configs use `environment_mode = "separate"`, and Dockerfiles install exact `pytest==9.0.2`.
+- Hardened extraction excludes context-only/docstring-only test edits, qualifies class targets, distinguishes standalone raises from mixed feature assertions, and records diagnostics.
+- Strict Gate 7 requires every applicable feature/negative row to fail on the unfixed baseline; partial and all-pass baselines now fail.
+- Harbor verifier scripts run only extracted targets, fail closed on an empty target list, and records bind `package_hash`, `combined_patch_sha256`, and `verification_targets`.
+- `quality.py` and `python -m codeforge.main quality` add non-destructive quality/evidence/diversity/duplicate assessment.
+- Real package run: 25/25 packages generated under `generated_tasks/<task_id>/harbor_task`; Harbor CLI `0.25.0` lint passed all 25 with 0 findings.
+- `docs/HARBOR.md` documents the package layout, separate-verifier decision, pinned pytest, lint evidence, and Docker execution gates.
+- `reporting.py` persists per-task JSON reports and supports exact JSON download.
+- Frontend controls are wired for task-specific tests, validation, packages, lint, run, and report export.
+- The frozen `task_f67c2bb6c2` package executed in GitHub Actions Docker: `execution_status=passed`, reward `1.0`, and the trial summary/logs are persisted in the report. Local Harbor execution remains `not_run`; the other 24 packages have no trial evidence.
+
 ## Real repository facts
 
 - Clone: `https://github.com/pallets/click` at `08b803cf32ceb2ae6a772c62d5da42757a897d44` (`Python 3.11 cleanups (#3921)`, 2026-11-16).
@@ -92,20 +125,34 @@ All 25 discovered candidates are now generated tasks grounded in their evidence 
 
 ## Known environment constraints
 
-- Docker CLI absent; WSL not installed. Harbor trial execution cannot be verified here yet.
+- Windows-only setup; no usable local Docker daemon. The real Harbor trial therefore ran on GitHub Actions Docker; local Harbor execution remains unverified here, even though package generation, static lint, and the CI trial are verified.
+- Harbor CLI `0.25.0` is installed separately and works for package lint without Docker.
 - Python 3.14.6 installed; Harbor v0.25.0 requires Python >=3.12.
 - `pallets/click` requires Python >=3.11, so it can run under the installed interpreter.
 
 ## Latest successful verification
 
-- `python -m pytest -q` → 42 passed, 1 third-party deprecation warning.
+- `python -m pytest -q` -> 85 passed, 1 third-party deprecation warning.
+- `python -m pytest tests/integration/test_fixture_pipeline.py -q` -> 1 passed; offline build/extract/execute/validate/report, 7 gates passed and Harbor gate `not_run`.
+- `python -m compileall -q src tests scripts` and `node --check frontend/assets/app.js` -> passed.
+- `python -m codeforge.main quality` -> 25 assessed: 9 strong, 12 weak, 4 rejected.
+- `python -m codeforge.main validate` -> `task_f67c2bb6c2` all eight gates passed after the CI trial; `task_c4dd0cd968` and `task_34e513b402` Gate 7 failed and stay failed.
+- `python -m codeforge.main harbor-package task_f67c2bb6c2` + `harbor-lint` -> target-scoped package, `package_hash` recorded, lint passed with 0 findings.
+- GitHub Actions Tests run `47418068903` -> success; Harbor Oracle run `47418068805` -> success in 1m42s, package hash matched, trial summary `status=passed`, `reward=1.0`, `completed=1`, `errored=0`.
+- Docs/frontend reconciliation commit `a4c4edb` -> Tests run `47419989179` success; docs metadata commit `2a1399e` -> Tests run `47420307374` success. Harbor Oracle is path-filtered and last ran for `464f17d`.
+- Live API smoke on port 8767 -> `/api/health` `ok`, 25 tasks, 3 reports, 25 Harbor packages, JSON and CSV downloads 200, root 200; `task_f67c2bb6c2` Gate 7 `passed` and overall report `passed`.
+- Live Harbor view in Chromium -> selected `task_f67c2bb6c2`; execution history rendered `passed`, reward `1`, environment `github-actions ubuntu-latest Docker`, run `gh-47418068805`, both timestamps, evidence URL, detail, and saved log paths.
 - `python -m codeforge.main sync click` → pinned SHA above, real directory and module counts.
 - `python -m codeforge.main discover click --limit 25` → 529 commits scanned, 25 accepted, 1 duplicate; skip breakdown recorded in `docs/DISCOVERY.md`.
 - `python -m codeforge.main generate click` → 25 tasks, all `generated`; 15 use the hunk-owner fallback where the diff changes no definition.
+- `python -m codeforge.main reference --limit 25` → 25/25 references extracted, five checks passed per task, 269 test rows recorded as `not_run`.
+- Harbor package batch → 25/25 regenerated with target-scoped verifiers, `package_hash`, and `verification_targets`; `harbor lint` passed 25/25 with 0 findings. `task_f67c2bb6c2` completed a CI Docker Oracle trial with reward `1.0`; the other 24 `execution_status` values remain `not_run`.
+- Live API smoke on `http://127.0.0.1:8765/`: `/api/health`, `/api/meta`, `/api/tasks`, `/api/harbor/packages`, and `/` returned 200; 1 repository, 25 tasks, 25 packages; live `POST /api/harbor/packages/task_34e513b402/lint` returned `passed` with no findings.
 - Live API on `http://127.0.0.1:8002/`: `POST /api/repositories` with the click URL returned `analyzed`; unsupported URL returned `400 unsupported_repository`; `POST /api/discovery` returned the same 25 candidates; `POST /api/tasks/generate` returned a task for the selected candidate.
 - Live UI on the same server: repository table shows the real SHA, comma-separated source/test directories, `0 detected` dependencies; form submission returned `Repository registered`; Discover rendered live candidates; selecting a candidate and generating moved the task count 3 → 4 with status `Generated 1 task(s)`; 0 console errors.
+- Reference UI: task picker loaded generated tasks, extract/re-extract produced a patch preview and test plan, switching tasks reloaded the correct reference, and generation's Open action routed to the solution view; 0 console errors.
 - Route and viewport regression: 8/8 routes loaded, no horizontal overflow at 1440px or 390px.
 
 ## Next milestone
 
-Phase 7: reference solution and independent test extraction. Use an isolated worktree to materialise the evidence diff, split feature/regression/negative tests without copying the patch into the instruction, and record real execution evidence. Harbor packaging stays after validation exists.
+Run the Oracle trials for the other 24 regenerated packages in a Docker-capable environment. The CI Docker path is proven for `task_f67c2bb6c2`; local Windows Docker is still unavailable without a reboot. Full 269-row matrix execution and official interface compatibility remain unverified.

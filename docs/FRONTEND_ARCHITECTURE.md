@@ -29,7 +29,7 @@ Deep charcoal `#0e1114`, raised surfaces `#151a1f` / `#1a2026`, hairline borders
 4. **Task Generation** — selected-candidate queue, requirement preview, acceptance criteria, instruction preview. Generate button is disabled until `capabilities.pipeline` is true.
 5. **Reference Solution** — patch diff, changed files, and verification states. All verification badges remain `not_run` until real evidence exists.
 6. **Test Management** — feature, regression, and negative/boundary tabs with behaviour-focused test rows and last-run status.
-7. **Harbor Execution** — task package schema/lint/execution table, reward column that displays `null` until Harbor writes a reward, copyable lint command, and empty trial history.
+7. **Harbor Execution** — task package schema/lint/execution table, reward column, copyable lint command, and real execution history with status, reward, environment, run ID, timestamps, evidence URL, detail, and logs when a trial exists.
 8. **Reports** — report table, JSON preview, and JSON export that downloads the exact report object. Prototype filename is prefixed `sample-`.
 
 ## Interaction model
