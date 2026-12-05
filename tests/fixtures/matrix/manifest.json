@@ -1,0 +1,2058 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "id": "click",
+    "url": "https://github.com/pallets/click.git"
+  },
+  "tasks": [
+    {
+      "task_id": "task_047adef258",
+      "title": "Preserve declaration order of help option names",
+      "baseline_commit": "00e592cea702e0b2caa0dee42489fdb1c22cd845",
+      "evidence_commit": "047adef258fc25566163ffc3efd14effc0ef7352",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_iter_params_for_processing",
+            "name": "test_iter_params_for_processing",
+            "file": "tests/test_commands.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_get_help_option_names",
+            "name": "test_get_help_option_names",
+            "file": "tests/test_commands.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_help_param_priority",
+            "name": "test_help_param_priority",
+            "file": "tests/test_commands.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_commands_py",
+            "name": "Existing tests in tests/test_commands.py",
+            "file": "tests/test_commands.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_051725fa7e",
+      "title": "Add tests to deprecations. Better deprecate streams.",
+      "baseline_commit": "7a0a3447f6ddd2c15438c5d098e289323f9f9556",
+      "evidence_commit": "051725fa7e0c69effc9107066d8791c5b99242c3",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_stream_helper_deprecated",
+            "name": "test_stream_helper_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_utilities_deprecated",
+            "name": "test_utilities_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_runner",
+            "name": "test_runner",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_echo_stdin_stream",
+            "name": "test_echo_stdin_stream",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_echo_stdin_prompts",
+            "name": "test_echo_stdin_prompts",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_runner_with_stream",
+            "name": "test_runner_with_stream",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_deprecations_py",
+            "name": "Existing tests in tests/test_deprecations.py",
+            "file": "tests/test_deprecations.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_testing_py",
+            "name": "Existing tests in tests/test_testing.py",
+            "file": "tests/test_testing.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_05f6fd0df4",
+      "title": "Always return a help record for an `Argument`",
+      "baseline_commit": "f25f697a439acc2b0d84aa8f5413330f4e2e75cf",
+      "evidence_commit": "05f6fd0df4ecbd104eb7a229f9f185c2484dee69",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_argument_help_empty_string_lists_all",
+            "name": "test_argument_help_empty_string_lists_all",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_get_help_record_never_none",
+            "name": "test_argument_get_help_record_never_none",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_help_optional_metavar",
+            "name": "test_argument_help_optional_metavar",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_arguments_py",
+            "name": "Existing tests in tests/test_arguments.py",
+            "file": "tests/test_arguments.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_22177f857a",
+      "title": "`path_type` narrows the converted value's type for `convert` and `prompt`",
+      "baseline_commit": "7944461a80b780d060899c8835acab3c273a04a6",
+      "evidence_commit": "22177f857a34e3c35ba957553853a37f23feb37e",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_path_type",
+            "name": "test_path_type",
+            "file": "tests/test_types/test_Path.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_path_converted_type_parameter_at_runtime",
+            "name": "test_path_converted_type_parameter_at_runtime",
+            "file": "tests/test_types/test_Path.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_types_test_path_py",
+            "name": "Existing tests in tests/test_types/test_Path.py",
+            "file": "tests/test_types/test_Path.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_271effb3d9",
+      "title": "Add `Option.get_help_spec` to return the option's help left part",
+      "baseline_commit": "be13b152cf5949a362926322c835fa76019cc6fe",
+      "evidence_commit": "271effb3d96da5575eb527216ce3552bd7628fab",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_deprecated_empty_help_no_leading_space",
+            "name": "test_deprecated_empty_help_no_leading_space",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_help_spec",
+            "name": "test_help_spec",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_deprecated_warning",
+            "name": "test_deprecated_warning",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_options_py",
+            "name": "Existing tests in tests/test_options.py",
+            "file": "tests/test_options.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_3495fba163",
+      "title": "Warn when an argument name collide with other parameters",
+      "baseline_commit": "8a4ce842564ae94ab050062db8525196ad476c19",
+      "evidence_commit": "3495fba163dd61dea837cd557095df6c21515ac8",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_basic_functionality",
+            "name": "test_basic_functionality",
+            "file": "tests/test_basic.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_param_named_help",
+            "name": "test_param_named_help",
+            "file": "tests/test_basic.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_param_squatting_help_option_name",
+            "name": "test_param_squatting_help_option_name",
+            "file": "tests/test_basic.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_reusing_help_flag",
+            "name": "test_option_reusing_help_flag",
+            "file": "tests/test_basic.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_repr",
+            "name": "test_repr",
+            "file": "tests/test_basic.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_flag_group_competition_duplicate_option_name",
+            "name": "test_flag_group_competition_duplicate_option_name",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_sharing_param_name_warning",
+            "name": "test_argument_sharing_param_name_warning",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_options_sharing_name_no_warning",
+            "name": "test_options_sharing_name_no_warning",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_basic_py",
+            "name": "Existing tests in tests/test_basic.py",
+            "file": "tests/test_basic.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_info_dict_py",
+            "name": "Existing tests in tests/test_info_dict.py",
+            "file": "tests/test_info_dict.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_options_py",
+            "name": "Existing tests in tests/test_options.py",
+            "file": "tests/test_options.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_34e513b402",
+      "title": "Drop `Sentinel.__copy__` and `__deepcopy__`, test its `object()` values",
+      "baseline_commit": "884772088134d701385458a99bb6da0a5bb80d42",
+      "evidence_commit": "34e513b402804d0ab489b586ab3d7eb90a261bda",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_unset_sentinel",
+            "name": "test_unset_sentinel",
+            "file": "tests/test_utils/test_sentinel.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_sentinel_value_is_a_bare_object",
+            "name": "test_sentinel_value_is_a_bare_object",
+            "file": "tests/test_utils/test_sentinel.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_sentinel_duplication_preserves_identity",
+            "name": "test_sentinel_duplication_preserves_identity",
+            "file": "tests/test_utils/test_sentinel.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_utils_test_sentinel_py",
+            "name": "Existing tests in tests/test_utils/test_sentinel.py",
+            "file": "tests/test_utils/test_sentinel.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_405a5481e4",
+      "title": "Move common `help` argument from `Option` and `Argument` to `Parameter`",
+      "baseline_commit": "86949d19b930ef68a45566544cb4b9508d895d0d",
+      "evidence_commit": "405a5481e4dbd5022799993d787bd8446137d9a3",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_paramtype_no_name",
+            "name": "test_paramtype_no_name",
+            "file": "tests/test_info_dict.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_param_to_info_dict_help",
+            "name": "test_param_to_info_dict_help",
+            "file": "tests/test_info_dict.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_param_to_info_dict_deprecated_help",
+            "name": "test_param_to_info_dict_deprecated_help",
+            "file": "tests/test_info_dict.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_to_info_dict_nargs",
+            "name": "test_argument_to_info_dict_nargs",
+            "file": "tests/test_info_dict.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_info_dict_py",
+            "name": "Existing tests in tests/test_info_dict.py",
+            "file": "tests/test_info_dict.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_71f2bafa54",
+      "title": "Strip all ANSI sequences",
+      "baseline_commit": "8a4ce842564ae94ab050062db8525196ad476c19",
+      "evidence_commit": "71f2bafa541e7f798834e74076786ff4281ac83e",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_is_jupyter_kernel_output",
+            "name": "test_is_jupyter_kernel_output",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_should_strip_ansi",
+            "name": "test_should_strip_ansi",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_strip_ansi_removes_full_sequence",
+            "name": "test_strip_ansi_removes_full_sequence",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_strip_ansi_is_superset_of_legacy",
+            "name": "test_strip_ansi_is_superset_of_legacy",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_strip_ansi_mixed_content",
+            "name": "test_strip_ansi_mixed_content",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_strip_ansi_stops_at_final_byte",
+            "name": "test_strip_ansi_stops_at_final_byte",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_strip_ansi_leaves_plain_text",
+            "name": "test_strip_ansi_leaves_plain_text",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_strip_ansi_leaves_incomplete_sequences",
+            "name": "test_strip_ansi_leaves_incomplete_sequences",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_strip_ansi_is_idempotent",
+            "name": "test_strip_ansi_is_idempotent",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_term_len",
+            "name": "test_term_len",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_ansi_re_matches_whole_sequence",
+            "name": "test_ansi_re_matches_whole_sequence",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_truncate_visible",
+            "name": "test_truncate_visible",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_help_formatter_write_text",
+            "name": "test_help_formatter_write_text",
+            "file": "tests/test_formatting.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_wrap_text_visible_width",
+            "name": "test_wrap_text_visible_width",
+            "file": "tests/test_formatting.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_unstyle_other_ansi",
+            "name": "test_unstyle_other_ansi",
+            "file": "tests/test_utils/test_style.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_compat_py",
+            "name": "Existing tests in tests/test_compat.py",
+            "file": "tests/test_compat.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_formatting_py",
+            "name": "Existing tests in tests/test_formatting.py",
+            "file": "tests/test_formatting.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_utils_test_style_py",
+            "name": "Existing tests in tests/test_utils/test_style.py",
+            "file": "tests/test_utils/test_style.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": [
+          {
+            "id": "nt_test_styling_invalid_color",
+            "name": "test_styling_invalid_color",
+            "file": "tests/test_utils/test_style.py",
+            "expected": "raises the documented error"
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "task_7996a89c5a",
+      "title": "Help pages no longer break a line within a hyphenated word",
+      "baseline_commit": "8abb77a8432e03ed14a95f972b44f905279415a7",
+      "evidence_commit": "7996a89c5a4ce1c451e2e1c9c5a00eb0c844d4ce",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_ansi_re_matches_whole_sequence",
+            "name": "test_ansi_re_matches_whole_sequence",
+            "file": "tests/test_compat.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_help_formatter_write_text",
+            "name": "test_help_formatter_write_text",
+            "file": "tests/test_formatting.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_wrap_text_visible_width",
+            "name": "test_wrap_text_visible_width",
+            "file": "tests/test_formatting.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_wrap_text_keeps_words_whole",
+            "name": "test_wrap_text_keeps_words_whole",
+            "file": "tests/test_formatting.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_wrap_under_indent_wider_than_width_returns",
+            "name": "test_wrap_under_indent_wider_than_width_returns",
+            "file": "tests/test_formatting.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_write_usage_styled_prefix_keeps_arguments_on_one_line",
+            "name": "test_write_usage_styled_prefix_keeps_arguments_on_one_line",
+            "file": "tests/test_formatting.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_help_formatter_write_usage_without_args_styled_prefix",
+            "name": "test_help_formatter_write_usage_without_args_styled_prefix",
+            "file": "tests/test_formatting.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_help_formatter_write_usage_keeps_arguments_whole",
+            "name": "test_help_formatter_write_usage_keeps_arguments_whole",
+            "file": "tests/test_formatting.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_help_formatter_keeps_words_whole",
+            "name": "test_help_formatter_keeps_words_whole",
+            "file": "tests/test_formatting.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_compat_py",
+            "name": "Existing tests in tests/test_compat.py",
+            "file": "tests/test_compat.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_formatting_py",
+            "name": "Existing tests in tests/test_formatting.py",
+            "file": "tests/test_formatting.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": [
+          {
+            "id": "nt_test_wrap_text_rejects_width_below_one",
+            "name": "test_wrap_text_rejects_width_below_one",
+            "file": "tests/test_formatting.py",
+            "expected": "raises the documented error"
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "task_7a0a3447f6",
+      "title": "Mark clearly functions private status. Deprecated Python 2 utilities.",
+      "baseline_commit": "b551fe85714c906565303fae98136d7c72b252ea",
+      "evidence_commit": "7a0a3447f6ddd2c15438c5d098e289323f9f9556",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_runner",
+            "name": "test_runner",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_echo_stdin_stream",
+            "name": "test_echo_stdin_stream",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_echo_stdin_prompts",
+            "name": "test_echo_stdin_prompts",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_runner_with_stream",
+            "name": "test_runner_with_stream",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_iter_keepopenfile",
+            "name": "test_iter_keepopenfile",
+            "file": "tests/test_utils/test_KeepOpenFile.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_iter_lazyfile",
+            "name": "test_iter_lazyfile",
+            "file": "tests/test_utils/test_LazyFile.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_make_default_short_help",
+            "name": "test_make_default_short_help",
+            "file": "tests/test_utils/test_make_default_short_help.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_testing_py",
+            "name": "Existing tests in tests/test_testing.py",
+            "file": "tests/test_testing.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_utils_test_keepopenfile_py",
+            "name": "Existing tests in tests/test_utils/test_KeepOpenFile.py",
+            "file": "tests/test_utils/test_KeepOpenFile.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_utils_test_lazyfile_py",
+            "name": "Existing tests in tests/test_utils/test_LazyFile.py",
+            "file": "tests/test_utils/test_LazyFile.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_utils_test_make_default_short_help_py",
+            "name": "Existing tests in tests/test_utils/test_make_default_short_help.py",
+            "file": "tests/test_utils/test_make_default_short_help.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_90a2973f85",
+      "title": "Add `context_settings` parameter to `CliRunner.invoke`",
+      "baseline_commit": "ac0e297ec2d7d78455a7d18ce306996e668c4a85",
+      "evidence_commit": "90a2973f85fffc4d8a20effb2bcdff3f394c5e62",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_tempfile_pager_accepts_text",
+            "name": "test_tempfile_pager_accepts_text",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_tempfile_pager_handles_ansi",
+            "name": "test_tempfile_pager_handles_ansi",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_confirmation_prompt",
+            "name": "test_confirmation_prompt",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_prompt_and_confirm_ansi_respects_color",
+            "name": "test_prompt_and_confirm_ansi_respects_color",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_false_show_default_cause_no_default_display_in_prompt",
+            "name": "test_false_show_default_cause_no_default_display_in_prompt",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_command_standalone_mode_returns_value",
+            "name": "test_command_standalone_mode_returns_value",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_context_settings_color",
+            "name": "test_context_settings_color",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_context_settings_override_command",
+            "name": "test_context_settings_override_command",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_file_stdin_attrs",
+            "name": "test_file_stdin_attrs",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_termui_py",
+            "name": "Existing tests in tests/test_termui.py",
+            "file": "tests/test_termui.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_testing_py",
+            "name": "Existing tests in tests/test_testing.py",
+            "file": "tests/test_testing.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": [
+          {
+            "id": "nt_test_context_settings_duplicates_extra",
+            "name": "test_context_settings_duplicates_extra",
+            "file": "tests/test_testing.py",
+            "expected": "raises the documented error"
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "task_9f0bcdf0d8",
+      "title": "Add `Parameter.spec` and deprecate `human_readable_name`",
+      "baseline_commit": "06b2a678741131fd577ce170e23e5ca0aeba0309",
+      "evidence_commit": "9f0bcdf0d868edfc71435cd0aac2dcc08cf94828",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_deprecated_usage_help_record_without_help",
+            "name": "test_deprecated_usage_help_record_without_help",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_spec_and_help_spec",
+            "name": "test_spec_and_help_spec",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_help_spec_matches_help_record",
+            "name": "test_help_spec_matches_help_record",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_context_protected_args_deprecated",
+            "name": "test_context_protected_args_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_parameter_human_readable_name_deprecated",
+            "name": "test_parameter_human_readable_name_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_parameter_human_readable_name_override_deprecated",
+            "name": "test_parameter_human_readable_name_override_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_parameter_subclass_without_override_is_silent",
+            "name": "test_parameter_subclass_without_override_is_silent",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_isolated_filesystem_deprecated",
+            "name": "test_isolated_filesystem_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_help_spec",
+            "name": "test_help_spec",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_spec",
+            "name": "test_spec",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_spec_with_explicit_name",
+            "name": "test_spec_with_explicit_name",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_deprecated_warning",
+            "name": "test_deprecated_warning",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_arguments_py",
+            "name": "Existing tests in tests/test_arguments.py",
+            "file": "tests/test_arguments.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_deprecations_py",
+            "name": "Existing tests in tests/test_deprecations.py",
+            "file": "tests/test_deprecations.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_options_py",
+            "name": "Existing tests in tests/test_options.py",
+            "file": "tests/test_options.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_a1d87858ab",
+      "title": "Add support of `pathlib.Path` to `edit`",
+      "baseline_commit": "2103e157683c5e4cadc8ee1838df526a54bde9a4",
+      "evidence_commit": "a1d87858abd77fa8e3ffc204670ccd75b96c4781",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_fast_edit",
+            "name": "test_fast_edit",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_edit",
+            "name": "test_edit",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_edit_pathlib",
+            "name": "test_edit_pathlib",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_termui_py",
+            "name": "Existing tests in tests/test_termui.py",
+            "file": "tests/test_termui.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": [
+          {
+            "id": "nt_test_getchar_windows_exceptions",
+            "name": "test_getchar_windows_exceptions",
+            "file": "tests/test_termui.py",
+            "expected": "raises the documented error"
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "task_a2ac5839f2",
+      "title": "Open the pager temp file in text mode",
+      "baseline_commit": "9c4dfdaebe0e6b2aabc566eb81f6f10eb5cd6ea1",
+      "evidence_commit": "a2ac5839f29f61cf7f3f229c67b97d07988e479b",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_tempfile_pager_accepts_text",
+            "name": "test_tempfile_pager_accepts_text",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_tempfile_pager_handles_ansi",
+            "name": "test_tempfile_pager_handles_ansi",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_termui_py",
+            "name": "Existing tests in tests/test_termui.py",
+            "file": "tests/test_termui.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": [
+          {
+            "id": "nt_test_get_pager_file_flushes_stream_on_exception",
+            "name": "test_get_pager_file_flushes_stream_on_exception",
+            "file": "tests/test_termui.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_editor_unclosed_quote",
+            "name": "test_editor_unclosed_quote",
+            "file": "tests/test_termui.py",
+            "expected": "raises the documented error"
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "task_a6256bfb59",
+      "title": "Forwards all user's parameters set in `PAGER`",
+      "baseline_commit": "61b69e967e525bd502f5bf42def4d551e761fe0e",
+      "evidence_commit": "a6256bfb5971d5e58585fe7b6c656134e1ade5a4",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_echo_via_pager_real_pager_handles_ansi",
+            "name": "test_echo_via_pager_real_pager_handles_ansi",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_pipepager_less_detection_matches_stem",
+            "name": "test_pipepager_less_detection_matches_stem",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_pipepager_less_detection_case_insensitive_on_windows",
+            "name": "test_pipepager_less_detection_case_insensitive_on_windows",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_pipepager_less_raw_mode_detection",
+            "name": "test_pipepager_less_raw_mode_detection",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_echo_via_pager_streams_each_write",
+            "name": "test_echo_via_pager_streams_each_write",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_tempfile_pager_handles_ansi",
+            "name": "test_tempfile_pager_handles_ansi",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_tempfile_pager_passes_pager_params",
+            "name": "test_tempfile_pager_passes_pager_params",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_termui_py",
+            "name": "Existing tests in tests/test_termui.py",
+            "file": "tests/test_termui.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": [
+          {
+            "id": "nt_test_tempfile_pager_closes_file_before_unlink",
+            "name": "test_tempfile_pager_closes_file_before_unlink",
+            "file": "tests/test_termui.py",
+            "expected": "raises the documented error"
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "task_b90faad178",
+      "title": "Deprecate a parameter name that Click 9.0 will refuse or lower case",
+      "baseline_commit": "a59f7c624fb7272e37d97921047dab8bf3ff0675",
+      "evidence_commit": "b90faad1788bc030bb3320938f07c9189f42d7d0",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_nargs_err",
+            "name": "test_nargs_err",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_names",
+            "name": "test_argument_names",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_normalizes_an_identifier_decl",
+            "name": "test_argument_normalizes_an_identifier_decl",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_parameter_name_is_an_identifier_or_deprecated",
+            "name": "test_parameter_name_is_an_identifier_or_deprecated",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_name_check_applies_when_not_exposed",
+            "name": "test_argument_name_check_applies_when_not_exposed",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_metavar_renders_what_a_declaration_may_not",
+            "name": "test_argument_metavar_renders_what_a_declaration_may_not",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_parameter_name_transform",
+            "name": "test_parameter_name_transform",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_explicit_name_keeps_its_case",
+            "name": "test_option_explicit_name_keeps_its_case",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_parameter_name_is_not_nfkc_normalized",
+            "name": "test_parameter_name_is_not_nfkc_normalized",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_name_keeps_its_normalization_form",
+            "name": "test_argument_name_keeps_its_normalization_form",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_name_case_transform_can_collide",
+            "name": "test_argument_name_case_transform_can_collide",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_name_can_collide_with_an_option",
+            "name": "test_argument_name_can_collide_with_an_option",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_has_no_auto_envvar",
+            "name": "test_argument_has_no_auto_envvar",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_explicit_envvar_case_sensitivity",
+            "name": "test_argument_explicit_envvar_case_sensitivity",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_bytes_args",
+            "name": "test_bytes_args",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_isolated_filesystem_deprecated",
+            "name": "test_isolated_filesystem_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_unusable_name_deprecated",
+            "name": "test_unusable_name_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_usable_name_not_deprecated",
+            "name": "test_usable_name_not_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_unusable_name_names_the_release_that_refuses_it",
+            "name": "test_unusable_name_names_the_release_that_refuses_it",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_unnormalized_explicit_name_deprecated",
+            "name": "test_unnormalized_explicit_name_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_normalized_explicit_name_not_deprecated",
+            "name": "test_normalized_explicit_name_not_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_file_type_help_default",
+            "name": "test_file_type_help_default",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_toupper_envvar_prefix",
+            "name": "test_toupper_envvar_prefix",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_auto_envvar_uses_the_transformed_name",
+            "name": "test_auto_envvar_uses_the_transformed_name",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_auto_envvar_ignores_decl_case",
+            "name": "test_auto_envvar_ignores_decl_case",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_auto_envvar_prefix_is_upper_cased",
+            "name": "test_auto_envvar_prefix_is_upper_cased",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_auto_envvar_flattens_name_case",
+            "name": "test_auto_envvar_flattens_name_case",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_auto_envvar_upper_can_change_length",
+            "name": "test_auto_envvar_upper_can_change_length",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_explicit_envvar_case_sensitivity",
+            "name": "test_explicit_envvar_case_sensitivity",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_explicit_envvar_list_keeps_each_spelling",
+            "name": "test_explicit_envvar_list_keeps_each_spelling",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_nargs_envvar",
+            "name": "test_nargs_envvar",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_aliases_for_flags",
+            "name": "test_aliases_for_flags",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_names",
+            "name": "test_option_names",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_name_case_transform_can_collide",
+            "name": "test_option_name_case_transform_can_collide",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_name_case_variants_share_one_parameter",
+            "name": "test_option_name_case_variants_share_one_parameter",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_name_keeps_its_normalization_form",
+            "name": "test_option_name_keeps_its_normalization_form",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_name_check_applies_when_not_exposed",
+            "name": "test_option_name_check_applies_when_not_exposed",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_explicit_name_carries_a_refused_declaration",
+            "name": "test_option_explicit_name_carries_a_refused_declaration",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_name_may_be_a_python_keyword",
+            "name": "test_option_name_may_be_a_python_keyword",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_arguments_py",
+            "name": "Existing tests in tests/test_arguments.py",
+            "file": "tests/test_arguments.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_deprecations_py",
+            "name": "Existing tests in tests/test_deprecations.py",
+            "file": "tests/test_deprecations.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_options_py",
+            "name": "Existing tests in tests/test_options.py",
+            "file": "tests/test_options.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": [
+          {
+            "id": "nt_test_argument_requires_its_one_declaration",
+            "name": "test_argument_requires_its_one_declaration",
+            "file": "tests/test_arguments.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_parameter_name_not_an_identifier_is_deprecated",
+            "name": "test_parameter_name_not_an_identifier_is_deprecated",
+            "file": "tests/test_arguments.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_parameter_name_identifier_check_follows_the_unicode_table",
+            "name": "test_parameter_name_identifier_check_follows_the_unicode_table",
+            "file": "tests/test_arguments.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_unnormalized_name_on_a_refused_option_is_silent",
+            "name": "test_unnormalized_name_on_a_refused_option_is_silent",
+            "file": "tests/test_deprecations.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_option_name_must_be_an_identifier",
+            "name": "test_option_name_must_be_an_identifier",
+            "file": "tests/test_options.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_option_prompt_still_guards_against_a_nameless_option",
+            "name": "test_option_prompt_still_guards_against_a_nameless_option",
+            "file": "tests/test_options.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_flag_duplicate_names",
+            "name": "test_flag_duplicate_names",
+            "file": "tests/test_options.py",
+            "expected": "raises the documented error"
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "task_bc32a92cd2",
+      "title": "Refactor pager stream handling; drop text/binary branching",
+      "baseline_commit": "cbd7a4109da16ce58f54c2a618b4c986e3041fcf",
+      "evidence_commit": "bc32a92cd2ae77afb2352f79ebdf00997f35d333",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_echo_via_pager_tty_pager_missing",
+            "name": "test_echo_via_pager_tty_pager_missing",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_get_pager_file_nullpager_wraps_textio_stream",
+            "name": "test_get_pager_file_nullpager_wraps_textio_stream",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_get_pager_file_nullpager_keeps_stringio_stream",
+            "name": "test_get_pager_file_nullpager_keeps_stringio_stream",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_get_pager_file_close_does_not_close_borrowed_stream",
+            "name": "test_get_pager_file_close_does_not_close_borrowed_stream",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_tempfile_pager_accepts_text",
+            "name": "test_tempfile_pager_accepts_text",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_tempfile_pager_handles_ansi",
+            "name": "test_tempfile_pager_handles_ansi",
+            "file": "tests/test_termui.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_termui_py",
+            "name": "Existing tests in tests/test_termui.py",
+            "file": "tests/test_termui.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_utils_test_echo_via_pager_py",
+            "name": "Existing tests in tests/test_utils/test_echo_via_pager.py",
+            "file": "tests/test_utils/test_echo_via_pager.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": [
+          {
+            "id": "nt_test_get_pager_file_flushes_stream_on_exception",
+            "name": "test_get_pager_file_flushes_stream_on_exception",
+            "file": "tests/test_termui.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_echo_via_pager_yields_before_exception",
+            "name": "test_echo_via_pager_yields_before_exception",
+            "file": "tests/test_utils/test_echo_via_pager.py",
+            "expected": "raises the documented error"
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "task_c4dd0cd968",
+      "title": "Stop passing a deprecated command's help text through `gettext`",
+      "baseline_commit": "5e7cf6b6db197de4259e91b299bd4313beb481b4",
+      "evidence_commit": "c4dd0cd968f61d0ee7a163af810bd695ed893ec3",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_deprecated_empty_help_no_leading_space",
+            "name": "test_deprecated_empty_help_no_leading_space",
+            "file": "tests/test_commands.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_deprecated_help_text_is_not_translated",
+            "name": "test_deprecated_help_text_is_not_translated",
+            "file": "tests/test_commands.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_deprecated_in_invocation",
+            "name": "test_deprecated_in_invocation",
+            "file": "tests/test_commands.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_commands_py",
+            "name": "Existing tests in tests/test_commands.py",
+            "file": "tests/test_commands.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_c53d3732b9",
+      "title": "Fix `show_envvar` output for a sequence or an empty `envvar`",
+      "baseline_commit": "bb695aaecdef95832d167fc1d508921745aa824e",
+      "evidence_commit": "c53d3732b98c764932e146c007146ad402acb229",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_show_envvar_auto_prefix_dash_in_command",
+            "name": "test_show_envvar_auto_prefix_dash_in_command",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_show_envvar_empty",
+            "name": "test_show_envvar_empty",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_custom_validation",
+            "name": "test_custom_validation",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_missing_envvar",
+            "name": "test_missing_envvar",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_missing_envvar_sequence",
+            "name": "test_missing_envvar_sequence",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_case_insensitive_choice",
+            "name": "test_case_insensitive_choice",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_options_py",
+            "name": "Existing tests in tests/test_options.py",
+            "file": "tests/test_options.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_e2bddbc801",
+      "title": "Deprecate a parameter name that is not a Python identifier",
+      "baseline_commit": "6d5bac5c712195cbfa9666ba0ecbf0573cdea356",
+      "evidence_commit": "e2bddbc801dabc4efc3c3c1e32b53b3f938d3efc",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_nargs_err",
+            "name": "test_nargs_err",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_names",
+            "name": "test_argument_names",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_normalizes_an_identifier_decl",
+            "name": "test_argument_normalizes_an_identifier_decl",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_parameter_name_is_an_identifier_or_deprecated",
+            "name": "test_parameter_name_is_an_identifier_or_deprecated",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_name_check_applies_when_not_exposed",
+            "name": "test_argument_name_check_applies_when_not_exposed",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_metavar_renders_what_a_declaration_may_not",
+            "name": "test_argument_metavar_renders_what_a_declaration_may_not",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_parameter_name_unicode_case_transform",
+            "name": "test_parameter_name_unicode_case_transform",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_explicit_name_keeps_its_case",
+            "name": "test_option_explicit_name_keeps_its_case",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_parameter_name_keeps_every_dash_past_the_prefix",
+            "name": "test_parameter_name_keeps_every_dash_past_the_prefix",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_parameter_name_is_not_nfkc_normalized",
+            "name": "test_parameter_name_is_not_nfkc_normalized",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_name_keeps_its_normalization_form",
+            "name": "test_argument_name_keeps_its_normalization_form",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_name_case_transform_can_collide",
+            "name": "test_argument_name_case_transform_can_collide",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_name_can_collide_with_an_option",
+            "name": "test_argument_name_can_collide_with_an_option",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_has_no_auto_envvar",
+            "name": "test_argument_has_no_auto_envvar",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_explicit_envvar_case_sensitivity",
+            "name": "test_argument_explicit_envvar_case_sensitivity",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_bytes_args",
+            "name": "test_bytes_args",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_isolated_filesystem_deprecated",
+            "name": "test_isolated_filesystem_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_non_identifier_name_deprecated",
+            "name": "test_non_identifier_name_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_identifier_name_not_deprecated",
+            "name": "test_identifier_name_not_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_unnormalized_explicit_name_deprecated",
+            "name": "test_unnormalized_explicit_name_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_normalized_explicit_name_not_deprecated",
+            "name": "test_normalized_explicit_name_not_deprecated",
+            "file": "tests/test_deprecations.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_toupper_envvar_prefix",
+            "name": "test_toupper_envvar_prefix",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_auto_envvar_uses_the_transformed_name",
+            "name": "test_auto_envvar_uses_the_transformed_name",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_auto_envvar_ignores_decl_case",
+            "name": "test_auto_envvar_ignores_decl_case",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_auto_envvar_prefix_is_upper_cased",
+            "name": "test_auto_envvar_prefix_is_upper_cased",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_auto_envvar_flattens_name_case",
+            "name": "test_auto_envvar_flattens_name_case",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_auto_envvar_upper_can_change_length",
+            "name": "test_auto_envvar_upper_can_change_length",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_explicit_envvar_case_sensitivity",
+            "name": "test_explicit_envvar_case_sensitivity",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_explicit_envvar_list_keeps_each_spelling",
+            "name": "test_explicit_envvar_list_keeps_each_spelling",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_nargs_envvar",
+            "name": "test_nargs_envvar",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_aliases_for_flags",
+            "name": "test_aliases_for_flags",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_names",
+            "name": "test_option_names",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_name_case_transform_can_collide",
+            "name": "test_option_name_case_transform_can_collide",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_name_case_variants_share_one_parameter",
+            "name": "test_option_name_case_variants_share_one_parameter",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_name_keeps_its_normalization_form",
+            "name": "test_option_name_keeps_its_normalization_form",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_name_check_applies_when_not_exposed",
+            "name": "test_option_name_check_applies_when_not_exposed",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_explicit_name_carries_a_refused_declaration",
+            "name": "test_option_explicit_name_carries_a_refused_declaration",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_option_name_may_be_a_python_keyword",
+            "name": "test_option_name_may_be_a_python_keyword",
+            "file": "tests/test_options.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_arguments_py",
+            "name": "Existing tests in tests/test_arguments.py",
+            "file": "tests/test_arguments.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_deprecations_py",
+            "name": "Existing tests in tests/test_deprecations.py",
+            "file": "tests/test_deprecations.py",
+            "expected": "baseline behaviour unchanged"
+          },
+          {
+            "id": "rt_tests_test_options_py",
+            "name": "Existing tests in tests/test_options.py",
+            "file": "tests/test_options.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": [
+          {
+            "id": "nt_test_argument_requires_its_one_declaration",
+            "name": "test_argument_requires_its_one_declaration",
+            "file": "tests/test_arguments.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_parameter_name_not_an_identifier_is_deprecated",
+            "name": "test_parameter_name_not_an_identifier_is_deprecated",
+            "file": "tests/test_arguments.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_parameter_name_identifier_check_follows_the_unicode_table",
+            "name": "test_parameter_name_identifier_check_follows_the_unicode_table",
+            "file": "tests/test_arguments.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_non_identifier_option_name_still_raises",
+            "name": "test_non_identifier_option_name_still_raises",
+            "file": "tests/test_deprecations.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_unnormalized_name_on_a_refused_option_is_silent",
+            "name": "test_unnormalized_name_on_a_refused_option_is_silent",
+            "file": "tests/test_deprecations.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_option_name_must_be_an_identifier",
+            "name": "test_option_name_must_be_an_identifier",
+            "file": "tests/test_options.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_option_prompt_still_guards_against_a_nameless_option",
+            "name": "test_option_prompt_still_guards_against_a_nameless_option",
+            "file": "tests/test_options.py",
+            "expected": "raises the documented error"
+          },
+          {
+            "id": "nt_test_flag_duplicate_names",
+            "name": "test_flag_duplicate_names",
+            "file": "tests/test_options.py",
+            "expected": "raises the documented error"
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "task_f25f697a43",
+      "title": "List every argument in the `Positional arguments` help section",
+      "baseline_commit": "86949d19b930ef68a45566544cb4b9508d895d0d",
+      "evidence_commit": "f25f697a439acc2b0d84aa8f5413330f4e2e75cf",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_argument_help_options_only_no_arguments_section",
+            "name": "test_argument_help_options_only_no_arguments_section",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_help_lists_undocumented_arguments",
+            "name": "test_argument_help_lists_undocumented_arguments",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_help_undocumented_arguments_only_no_section",
+            "name": "test_argument_help_undocumented_arguments_only_no_section",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_help_deprecated_without_help_lists_all",
+            "name": "test_argument_help_deprecated_without_help_lists_all",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_help_empty_string_lists_all",
+            "name": "test_argument_help_empty_string_lists_all",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_argument_help_optional_metavar",
+            "name": "test_argument_help_optional_metavar",
+            "file": "tests/test_arguments.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_arguments_py",
+            "name": "Existing tests in tests/test_arguments.py",
+            "file": "tests/test_arguments.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_f67c2bb6c2",
+      "title": "Fix short help abbreviation",
+      "baseline_commit": "6d5bac5c712195cbfa9666ba0ecbf0573cdea356",
+      "evidence_commit": "f67c2bb6c2f055c1c7a57cd46c3697fc26a7742e",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_make_default_short_help",
+            "name": "test_make_default_short_help",
+            "file": "tests/test_utils/test_make_default_short_help.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_utils_test_make_default_short_help_py",
+            "name": "Existing tests in tests/test_utils/test_make_default_short_help.py",
+            "file": "tests/test_utils/test_make_default_short_help.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_f8c5a8efc1",
+      "title": "Print `\\x04` and `\\x1a` input bytes as `^D` and `^Z` in `CliRunner`",
+      "baseline_commit": "2247b35ea1c47c727d7a06e51fa280e12a863ff6",
+      "evidence_commit": "f8c5a8efc17d01a9fb10bba961def4c3215ce369",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_echo_stdin_prompts",
+            "name": "test_echo_stdin_prompts",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_echo_stdin_control_bytes",
+            "name": "test_echo_stdin_control_bytes",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_echo_stdin_control_byte_is_not_a_line",
+            "name": "test_echo_stdin_control_byte_is_not_a_line",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_runner_with_stream",
+            "name": "test_runner_with_stream",
+            "file": "tests/test_testing.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_testing_py",
+            "name": "Existing tests in tests/test_testing.py",
+            "file": "tests/test_testing.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": []
+      }
+    },
+    {
+      "task_id": "task_fc518e4121",
+      "title": "Fix race condition on `KeyboardInterrupt` arriving in `Command.main()`",
+      "baseline_commit": "08a7bc6d2a2af02268b09b3b5fd8079546c81c03",
+      "evidence_commit": "fc518e41218b447e875fe27244ae692c269bcb77",
+      "patches": {
+        "solution_patch": "solution.patch",
+        "tests_patch": "tests.patch"
+      },
+      "test_plan": {
+        "feature": [
+          {
+            "id": "ft_test_interrupt_while_reporting_abort",
+            "name": "test_interrupt_while_reporting_abort",
+            "file": "tests/test_abort_interrupt.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_interrupt_while_reporting_error",
+            "name": "test_interrupt_while_reporting_error",
+            "file": "tests/test_abort_interrupt.py",
+            "expected": "matches the evidence behaviour"
+          },
+          {
+            "id": "ft_test_interrupt_while_exiting_after_success",
+            "name": "test_interrupt_while_exiting_after_success",
+            "file": "tests/test_abort_interrupt.py",
+            "expected": "matches the evidence behaviour"
+          }
+        ],
+        "regression": [
+          {
+            "id": "rt_tests_test_abort_interrupt_py",
+            "name": "Existing tests in tests/test_abort_interrupt.py",
+            "file": "tests/test_abort_interrupt.py",
+            "expected": "baseline behaviour unchanged"
+          }
+        ],
+        "negative": [
+          {
+            "id": "nt_test_late_interrupt_with_disabled_standalone_mode",
+            "name": "test_late_interrupt_with_disabled_standalone_mode",
+            "file": "tests/test_abort_interrupt.py",
+            "expected": "raises the documented error"
+          }
+        ]
+      }
+    }
+  ]
+}

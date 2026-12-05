@@ -9,8 +9,12 @@ AnalysisStatus = Literal[
     "not_analyzed", "analyzing", "analyzed", "failed"
 ]
 TaskStatus = Literal["draft", "generated", "validated", "failed"]
-StepStatus = Literal["not_run", "running", "passed", "failed", "skipped"]
-ExecutionStatus = Literal["not_run", "running", "passed", "failed"]
+StepStatus = Literal[
+    "not_run", "running", "passed", "failed", "skipped", "timeout", "infrastructure_error"
+]
+ExecutionStatus = Literal[
+    "not_run", "running", "passed", "failed", "skipped", "timeout", "infrastructure_error"
+]
 
 
 class ApiError(BaseModel):
@@ -73,6 +77,8 @@ class TaskRecord(BaseModel):
     technical_context: list[str] = Field(default_factory=list)
     changed_files: list[str] = Field(default_factory=list)
     test_files: list[str] = Field(default_factory=list)
+    execution_status: str | None = None
+    quality: dict = Field(default_factory=dict)
     generated_at: datetime | None = None
 
 
@@ -98,6 +104,10 @@ class HarborPackageRecord(BaseModel):
     execution_status: ExecutionStatus = "not_run"
     reward: float | None = None
     logs: list[str] = Field(default_factory=list)
+    package_path: str | None = None
+    generated_at: datetime | None = None
+    lint_findings: list[dict] = Field(default_factory=list)
+    execution_summary: dict = Field(default_factory=dict)
 
 
 class ReportRecord(BaseModel):

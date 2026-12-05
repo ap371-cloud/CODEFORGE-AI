@@ -9,6 +9,7 @@ from .discovery import discover_candidates
 from .generation import build_task
 from .logging import get_logger
 from .models import RepositoryRecord
+from .quality import assess_tasks
 from .repository import RepositoryManager
 from .solutions import ReferenceNotFound, load_reference, prepare_reference
 from .state import StateStore
@@ -197,6 +198,7 @@ class TaskGenerationService:
             entry = self.manager.entry_for_id(repository_id)
             checkout = self.manager.checkout(entry)
             tasks = [build_task(checkout.path, item, record) for item in selected]
+            tasks = assess_tasks(tasks, checkout.path)
             self.store.update(lambda current: _replace_tasks(current, tasks))
 
         logger.info(
@@ -221,6 +223,8 @@ def _replace_tasks(state: dict, tasks: list[dict]) -> None:
         state["validation"].pop(task_id, None)
         state["tests"].pop(task_id, None)
         state["references"].pop(task_id, None)
+        state["reports"] = [item for item in state["reports"] if item.get("task_id") != task_id]
+        state["harbor_packages"] = [item for item in state["harbor_packages"] if item.get("task_id") != task_id]
 
 
 class ReferenceService:
@@ -240,7 +244,7 @@ class ReferenceService:
             entry = self.manager.entry_for_id(task["repository_id"])
             checkout = self.manager.checkout(entry)
             artifacts_root = self.settings.path("generated_tasks_dir")
-            worktree = self.settings.project_root / "state" / "worktrees" / task_id
+            worktree = self.settings.path("data_dir") / "worktrees" / task_id
             reference = prepare_reference(checkout.path, task, artifacts_root, worktree)
             self.store.update(lambda current: _store_reference(current, task_id, reference))
 

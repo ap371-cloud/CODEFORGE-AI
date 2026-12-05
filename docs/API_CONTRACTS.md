@@ -1,6 +1,6 @@
 # API contracts
 
-These contracts are written before endpoint implementation. The frontend prototype uses the same response shapes through an explicit `?demo=1` adapter, so switching to the real backend does not require rewriting the interface.
+These contracts describe the live API. The frontend uses the same response shapes through an explicit `?demo=1` adapter, so sample mode does not require a second backend implementation.
 
 ## Conventions
 
@@ -23,17 +23,34 @@ These contracts are written before endpoint implementation. The frontend prototy
   "version": "0.1.0",
   "harbor_version": "0.25.0",
   "demo_mode": false,
+  "runtime": {
+    "cli_installed": true,
+    "cli_version": "0.25.0",
+    "version_matches": true,
+    "lint_ready": true,
+    "docker_installed": false,
+    "docker_ready": false,
+    "execution_enabled": false,
+    "execution_ready": false,
+    "required_version": "0.25.0"
+  },
   "capabilities": {
     "pipeline": false,
     "repository_analysis": true,
     "discovery": true,
     "task_generation": true,
+    "reference_solutions": true,
+    "test_execution": true,
+    "local_test_execution_enabled": false,
+    "eight_gate_validation": true,
+    "harbor_package_generation": true,
+    "harbor_lint": true,
     "harbor_execution": false
   }
 }
 ```
 
-Capabilities report what is implemented in this build. `repository_analysis`, `discovery`, and `task_generation` are true because clone, baseline pinning, AST analysis, history mining, and deterministic task construction are real; `pipeline` stays false until reference solutions and validation exist.
+Capabilities report what is implemented in this build. `repository_analysis`, `discovery`, `task_generation`, `reference_solutions`, `test_execution`, `eight_gate_validation`, and `harbor_package_generation` are true because those code paths are real. `local_test_execution_enabled`, `harbor_lint`, and `harbor_execution` report runtime readiness, not implementation intent. On this machine `harbor_lint` is true because Harbor CLI `0.25.0` is installed; `harbor_execution` stays false until the operator opts in and a local Docker daemon is reachable. `pipeline` stays false in the local runtime for the same reason. A real Oracle trial has been recorded for `task_f67c2bb6c2` from CI Docker, but that does not make local Docker ready.
 
 ### Repository
 
@@ -192,6 +209,23 @@ Unknown or unanalyzed repository returns `409 repository_not_ready`. Git failure
       "technical_context": string[],
       "changed_files": string[],
       "test_files": string[],
+      "execution_status": "passed|failed|timeout|infrastructure_error|not_run|skipped",
+      "quality": {
+        "classification": "strong|weak|rejected",
+        "quality_score": number,
+        "evidence_completeness": number,
+        "diversity_score": number,
+        "specificity_score": number,
+        "changed_symbols": string[],
+        "test_targets": string[],
+        "feature_tests": number,
+        "negative_tests": number,
+        "baseline_passed": string[],
+        "duplicate_of": string|null,
+        "duplicate_similarity": number|null,
+        "rejection_reasons": string[],
+        "assessed_from": "git_diff_and_test_plan"
+      },
       "generated_at": string
     }
   ],
@@ -211,10 +245,158 @@ Unknown or unanalyzed repository returns `409 repository_not_ready`. Git failure
 
 Response: `{ "items": [ ...task objects... ], "source": "pipeline" }`. Generation does not execute tests and never sets `status: "validated"`.
 
-### Validation and Harbor
+### Reference solutions and tests
 
-`GET /api/validation/{task_id}` returns the eight validation steps with real `status`, `command`, `exit_code`, `duration_ms`, `log_path`, `started_at`, and `finished_at`. Missing evidence renders as `not_run`, never `passed`.
+`POST /api/tasks/{task_id}/reference` extracts the oracle from the task's evidence diff. It writes `generated_tasks/<task_id>/solution.patch`, `tests.patch`, and `metadata.json`, applies both patches in a disposable worktree, and verifies that the patched files match the evidence commit. Response:
 
-`GET /api/harbor/packages` returns package name, schema version, lint status, execution status, reward, and log paths. Reward is `null` until Harbor actually executes the package.
+```json
+{
+  "task_id": "task_34e513b402",
+  "repository_id": "click",
+  "baseline_commit": string,
+  "evidence_commit": string,
+  "changed_files": string[],
+  "test_files": string[],
+  "artifacts": {
+    "solution_patch": string,
+    "tests_patch": string,
+    "metadata": string
+  },
+  "checks": [{ "name": string, "passed": boolean, "detail": string }],
+  "prepared_at": string,
+  "patch": string,
+  "tests": {
+    "feature": [{ "id": string, "name": string, "file": string, "class_name": string|null, "expected": string, "status": "not_run", "changed_symbols": string[], "mixed_assertions": boolean }],
+    "regression": [{ "id": string, "name": string, "file": string, "expected": string, "status": "not_run" }],
+    "negative": [{ "id": string, "name": string, "file": string, "class_name": string|null, "expected": string, "status": "not_run" }],
+    "diagnostics": {
+      "context_only": string[],
+      "docstring_only": string[],
+      "removed_tests": string[],
+      "not_collectable": string[],
+      "missing_targets": string[],
+      "unmapped_tests": string[]
+    },
+    "source": "pipeline",
+    "prepared_at": string
+  }
+}
+```
 
-`GET /api/reports` and `GET /api/reports/{task_id}` return JSON reports generated by the reporting module. Export downloads the exact report JSON.
+`GET /api/tasks/{task_id}/reference` returns the stored reference and its current test plan without re-extracting. Extraction proves patch applicability and tree identity; it does not execute tests. Every test row starts as `not_run`.
+
+| Case | Status | `error.code` |
+| --- | --- | --- |
+| Unknown task on `POST` | 404 | `task_not_found` |
+| No extractable source/test files, or empty solution patch | 409 | `reference_unavailable` |
+| Patch does not apply or patched tree drifts from evidence | 409 | `reference_unavailable` |
+| Git checkout/worktree failure | 502 | `git_failed` |
+| No stored reference on `GET` | 404 | `reference_not_found` |
+| Stored patch file missing on `GET` | 500 | `reference_artifact_missing` |
+
+### Reference test execution
+
+`POST /api/tasks/{task_id}/execute` runs extracted feature, regression, and negative test entries in a disposable Git worktree and records per-test exit codes, durations, timestamps, and bounded log files. It updates `/api/tests/{task_id}` and `/api/validation/{task_id}`.
+
+When baseline capture is enabled, the same feature and negative test targets run once on the unfixed baseline before the solution patch is applied. Baseline rows are stored separately under `tests[task_id].baseline` so a baseline failure cannot be mistaken for a reference failure. The execution metadata is stored under `tests[task_id].execution` (`status`, `execution_mode`, `started_at`, `finished_at`, `summary`, `security_note`).
+
+Local execution is **disabled by default** because repository tests execute arbitrary Python code and this runner is not a security sandbox. To opt in for trusted repositories only, set `execution.allow_local_execution: true` in `config/settings.yaml` or set `CODEFORGE_ALLOW_LOCAL_EXECUTION=true`. Baseline capture is controlled by `execution.capture_baseline` (default `true`) or `CODEFORGE_CAPTURE_BASELINE`. Keep the API bound to localhost. Do not enable this for public deployments or untrusted repositories. A successful reference test run is only one validation gate and does not mark the task validated.
+
+Per-row statuses are `passed`, `failed`, `timeout`, `not_run`, `skipped`, and `infrastructure_error`. A timeout or environment failure is recorded as its own status and is never rewritten as an assertion failure. Tests skipped because the run budget was exhausted stay `not_run`. Only one local execution runs at a time; a concurrent request returns `409 test_execution_unavailable`.
+
+`409 test_execution_unavailable` also means local execution is disabled, another execution holds the lock, or the reference has no runnable test plan. `404 task_not_found` means the task does not exist; `409 reference_not_found` means reference extraction has not run. Test failures are returned as result rows with `status: "failed"` and are not represented as API transport errors.
+
+`GET /api/tasks/{task_id}/logs/{test_id}?phase=reference|baseline` returns the saved `text/plain` log for a row. `phase` defaults to `reference`. Baseline logs are only addressable with `phase=baseline`. Unknown rows, missing log files, and paths outside `generated_tasks/` return `404 log_not_found`; any other phase returns `400 invalid_phase`.
+
+### Validation
+
+`GET /api/validation/{task_id}` returns the last recorded snapshot:
+
+```json
+{
+  "items": [
+    {
+      "id": "task_specification",
+      "title": "Task specification",
+      "status": "passed|failed|not_run",
+      "command": null,
+      "exit_code": null,
+      "duration_ms": null,
+      "log_path": null,
+      "started_at": null,
+      "finished_at": null,
+      "failure_reason": null,
+      "detail": string
+    }
+  ],
+  "status": "passed|failed|not_run",
+  "source": "pipeline"
+}
+```
+
+`POST /api/validation/{task_id}/run` rebuilds the eight-gate snapshot from stored evidence, persists the gate rows, updates the task status, and writes a JSON report. Response: the snapshot above plus `report: { "download_url": string, "generated_at": string }`.
+
+The eight gates are `task_specification`, `reference_artifacts`, `solution_patch`, `test_patch`, `evidence_reconstruction`, `test_plan`, `reference_tests`, and `harbor_validation`. Missing evidence stays `not_run`; one failed gate makes the overall status `failed`; only eight passes make it `passed` and set the task to `validated`. `404 task_not_found` means the task does not exist.
+
+Gate 7 (`reference_tests`) requires both a complete, passing reference run and baseline evidence. A reference pass with no baseline rows stays `not_run`. If the extracted feature tests also pass on the unfixed baseline, the gate is `failed` because those tests do not demonstrate the missing behaviour. Baseline timeouts and infrastructure errors fail the gate; an incomplete baseline comparison stays `not_run`.
+
+`GET /api/tests/{task_id}` returns the stored test plan with `feature`, `regression`, `negative`, `baseline`, `execution`, `prepared_at`, and `source`. `baseline` and `execution` are absent until execution has recorded them.
+
+### Harbor packages
+
+`POST /api/harbor/packages/{task_id}` generates a Harbor v0.25.0 task tree under `generated_tasks/<task_id>/harbor_task/` from the task specification and reference patches. Response is the package record:
+
+```json
+{
+  "task_id": string,
+  "name": "codeforge/<task_id>",
+  "schema_version": "1.4",
+  "package_path": string,
+  "package_hash": string,
+  "combined_patch_sha256": string,
+  "verification_targets": string[],
+  "generated_at": string,
+  "lint_status": "not_run|passed|failed",
+  "lint_findings": [],
+  "execution_status": "not_run|passed|failed",
+  "reward": number|null,
+  "execution_summary": object|null,
+  "execution_detail": string|null,
+  "execution_environment": string|null,
+  "run_id": string|null,
+  "execution_url": string|null,
+  "trial_started_at": string|null,
+  "trial_finished_at": string|null,
+  "executed_at": string|null,
+  "command": string|null,
+  "logs": []
+}
+```
+
+`POST /api/harbor/packages/{task_id}/lint` runs `harbor lint --json` only when the installed CLI matches the configured version; it stores findings and a lint log. Lint and trial calls verify `package_hash` before running, so a package modified after generation is rejected with `409 harbor_package_error`. `verification_targets` lists the exact pytest targets the verifier will run; an empty list fails closed with reward `0`. `POST /api/harbor/packages/{task_id}/run` is opt-in and requires both a passed lint and a reachable local Docker daemon; it runs the Oracle agent and stores the real reward, summary, command, timestamps, and logs. The CI Docker trial for `task_f67c2bb6c2` is recorded in the same fields with `execution_environment` and `run_id`. Reward stays `null` until a real trial result exists.
+
+| Case | Status | `error.code` |
+| --- | --- | --- |
+| Unknown task or package | 404 | `task_not_found` / `harbor_package_not_found` |
+| Reference patches missing | 409 | `reference_not_found` |
+| Harbor CLI missing or version mismatch | 409 | `harbor_unavailable` |
+| Execution disabled by configuration | 409 | `harbor_execution_disabled` |
+| Lint not passed or package invalid | 409 | `harbor_package_error` |
+| Unexpected packaging failure | 500 | `harbor_package_error` |
+
+`GET /api/harbor/packages` returns `{ "items": [...package records...], "source": "pipeline" }`.
+
+### Reports
+
+`GET /api/reports` returns stored report records. `POST /api/reports/{task_id}/generate` rebuilds the report body from current state. `GET /api/reports/{task_id}` returns that JSON body. `GET /api/reports/{task_id}/download?format=json|csv` returns the persisted JSON report (`json`, default) or a flattened CSV export (`csv`).
+
+Report bodies contain `report_schema_version`, `product`, `task_id`, `generated_at`, `status`, `task`, `repository`, `candidate`, `reference`, `tests`, `execution_summary`, `validation`, and `harbor_packages`. Missing tasks return `404 task_not_found`; a missing persisted file returns `404 report_not_found`.
+
+`execution_summary` counts every status for `feature`, `regression`, `negative`, `baseline`, and `reference` (the combined reference groups). The CSV export includes report/task/repository fields, every execution-summary counter, each gate's status/detail/command/duration/failure reason, and one row per test with its status, failure reason, and duration for both reference and baseline phases.
+
+
+### Local reference-test execution limits
+
+Local execution reads the configured `timeout_sec`, `max_total_duration_sec`, `max_tests`, and `log_max_bytes` limits. A task with more tests than the configured maximum is rejected before a worktree is created. Each test receives no more than the remaining total time budget, and logs are truncated by UTF-8 byte size. A newline-only test patch is treated as empty and is not passed to `git apply`.
+
+After local execution, the service rebuilds the complete eight-gate snapshot and refreshes the task's downloadable JSON report. A reference-test pass still does not mark the task as fully validated; the other gates remain authoritative.

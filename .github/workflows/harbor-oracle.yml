@@ -1,0 +1,68 @@
+name: Harbor Oracle trial
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/complete-test-validation-pipeline
+    paths:
+      - .github/workflows/harbor-oracle.yml
+      - scripts/harbor_ci_trial.py
+      - tests/fixtures/harbor/**
+      - src/codeforge/harbor.py
+
+permissions:
+  contents: read
+
+jobs:
+  harbor-oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project, test, and Harbor dependencies
+        run: python -m pip install -e ".[test,harbor]"
+      - name: Verify Docker and Harbor runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker info --format 'Docker server {{.ServerVersion}}'
+          harbor --version
+      - name: Lint frozen Harbor package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p harbor-run
+          harbor lint tests/fixtures/harbor/task_f67c2bb6c2 --json | tee harbor-run/lint.json
+      - name: Run Harbor Oracle trial
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/harbor_ci_trial.py \
+            --package tests/fixtures/harbor/task_f67c2bb6c2 \
+            --expected-hash 7d4be9e6d751540e914c4ef2e93ec37ff557d7d99b9d0005f21b9147de0950b6 \
+            --run-root harbor-run \
+            --timeout 2400
+      - name: Publish trial summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f harbor-run/trial-summary.json ]; then
+            cat harbor-run/trial-summary.json >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No harbor-run/trial-summary.json was written." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload Harbor trial artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-oracle-task_f67c2bb6c2
+          if-no-files-found: warn
+          retention-days: 14
+          path: harbor-run/

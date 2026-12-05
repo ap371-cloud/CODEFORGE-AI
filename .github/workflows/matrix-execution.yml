@@ -1,0 +1,67 @@
+name: Full test matrix
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/complete-test-validation-pipeline
+    paths:
+      - .github/workflows/matrix-execution.yml
+      - scripts/export_matrix_fixtures.py
+      - scripts/matrix_ci_run.py
+      - tests/fixtures/matrix/**
+      - src/codeforge/execution.py
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install -e ".[test]"
+          python -m pip install "pytest==9.0.2"
+      - name: Check out click history
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/pallets/click.git click-repo
+          git -C click-repo fetch origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+          python -m pip install --no-deps -e click-repo
+      - name: Run all exported test rows
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/matrix_ci_run.py \
+            --manifest tests/fixtures/matrix/manifest.json \
+            --repo click-repo \
+            --output-dir matrix-execution \
+            --timeout 120 \
+            --max-total-duration 1800
+      - name: Publish matrix summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f matrix-execution/matrix-execution.md ]; then
+            cat matrix-execution/matrix-execution.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No matrix-execution/matrix-execution.md was written." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload matrix evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-test-matrix
+          if-no-files-found: warn
+          retention-days: 30
+          path: matrix-execution/

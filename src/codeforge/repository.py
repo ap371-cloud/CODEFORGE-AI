@@ -53,7 +53,8 @@ def run_git(
             check=False,
         )
     except FileNotFoundError as exc:
-        raise GitFailed("git executable not found on PATH") from exc
+        detail = exc.filename or exc.strerror or exc
+        raise GitFailed(f"git executable not found on PATH (cwd={cwd}, detail={detail})") from exc
     except subprocess.TimeoutExpired as exc:
         raise GitFailed(f"git timed out after {exc.timeout}s: {' '.join(command)}") from exc
 

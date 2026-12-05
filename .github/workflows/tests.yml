@@ -1,0 +1,90 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - main
+      - feat/complete-test-validation-pipeline
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[test]"
+      - name: Compile Python sources
+        run: python -m compileall -q src tests
+      - name: Check frontend JavaScript syntax
+        run: node --check frontend/assets/app.js
+      - name: Smoke-test application startup and API
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m codeforge.main init-state
+          python -m codeforge.main serve --host 127.0.0.1 --port 8765 > /tmp/codeforge-server.log 2>&1 &
+          server_pid=$!
+          cleanup() {
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8765/api/health > /tmp/codeforge-health.json; then
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat /tmp/codeforge-server.log
+              exit 1
+            fi
+            sleep 1
+          done
+
+          test -s /tmp/codeforge-health.json || {
+            cat /tmp/codeforge-server.log
+            exit 1
+          }
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          health = json.loads(Path("/tmp/codeforge-health.json").read_text(encoding="utf-8"))
+          assert health.get("status") == "ok", health
+          assert {"repositories", "candidates", "tasks"} <= set(health.get("counts", {})), health
+          print("Health endpoint OK:", health)
+          PY
+
+          curl --fail --silent http://127.0.0.1:8765/api/meta > /tmp/codeforge-meta.json
+          curl --fail --silent --output /dev/null http://127.0.0.1:8765/
+          echo "Application startup, metadata API, and frontend route OK."
+      - name: Run deterministic local fixture end-to-end
+        run: python -m pytest tests/integration/test_fixture_pipeline.py -q
+      - name: Run unit tests
+        run: python -m pytest -q
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeforge-failure-artifacts
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            state/
+            reports/
+            generated_tasks/
+            /tmp/codeforge-server.log
+            /tmp/codeforge-health.json
+            /tmp/codeforge-meta.json

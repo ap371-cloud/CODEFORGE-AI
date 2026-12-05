@@ -1,0 +1,28 @@
+schema_version = "1.4"
+
+[task]
+name = "codeforge/task_c4dd0cd968"
+description = "Stop passing a deprecated command's help text through `gettext`"
+authors = [{ name = "Team Ethics" }]
+keywords = ["codeforge-ai", "reference-task", "repository-history"]
+
+[metadata]
+difficulty = "easy"
+category = "help-output"
+
+[metadata.harbor.lint]
+ignore = ["shared-verifier"]
+
+[verifier]
+timeout_sec = 1800.0
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 1800.0
+
+[environment]
+os = "linux"
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
