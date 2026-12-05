@@ -1,0 +1,25 @@
+schema_version = "1.4"
+
+[task]
+name = "codeforge/task_9f0bcdf0d8"
+description = "Add `Parameter.spec` and deprecate `human_readable_name`"
+authors = [{ name = "Team Ethics" }]
+keywords = ["codeforge-ai", "reference-task", "repository-history"]
+
+[metadata]
+difficulty = "hard"
+category = "behaviour-change"
+
+[verifier]
+timeout_sec = 1800.0
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 1800.0
+
+[environment]
+os = "linux"
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240

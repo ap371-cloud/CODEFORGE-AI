@@ -1,0 +1,13 @@
+{
+  "task_id": "task_71f2bafa54",
+  "repository_id": "click",
+  "repository_url": "https://github.com/pallets/click",
+  "baseline_commit": "8a4ce842564ae94ab050062db8525196ad476c19",
+  "evidence_commit": "71f2bafa541e7f798834e74076786ff4281ac83e",
+  "solution_patch_sha256": "796bf48f9748f8f609eca4ce79e4b39eb373ff56272cdcc3aa261aa9125f1fc8",
+  "tests_patch_sha256": "3db920366c28f2a58c559a2ee11e3a0dd2cc1a2c5a7aa7307d29a3b26afeb198",
+  "combined_patch_sha256": "41c70e16f4341b69189c79b75360c791c18a76845df2d91c80f3549e40dc05e8",
+  "harbor_version": "0.25.0",
+  "schema_version": "1.4",
+  "generated_at": "2026-12-04T20:38:59.347629+00:00"
+}
