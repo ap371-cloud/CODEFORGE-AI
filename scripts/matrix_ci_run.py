@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
+import shutil
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -122,6 +124,14 @@ def main() -> int:
     if args.task_id:
         selected = set(args.task_id)
         tasks = [task for task in tasks if task["task_id"] in selected]
+    repository_path = args.repo.resolve()
+    git_path = shutil.which("git")
+    print(f"repository={repository_path} exists={repository_path.is_dir()}", flush=True)
+    print(f"git={git_path} cwd={os.getcwd()}", flush=True)
+    print(f"PATH={os.environ.get('PATH')}", flush=True)
+    if git_path is None or not repository_path.is_dir():
+        print("Preflight failed: git or repository checkout is unavailable", flush=True)
+        return 1
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "logs").mkdir(parents=True, exist_ok=True)
 
@@ -150,7 +160,7 @@ def main() -> int:
         print(f"Running {task_id} ({sum(len(rows) for rows in plan.values())} rows)", flush=True)
         try:
             result = execute_reference_tests(
-                repository_path=args.repo.resolve(),
+                repository_path=repository_path,
                 task={**task, "id": task_id},
                 reference=reference,
                 artifacts_root=args.output_dir / "artifacts",
