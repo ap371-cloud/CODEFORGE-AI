@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="CodeForge AI — automated coding task generation and validation platform">
+  <meta name="theme-color" content="#101010">
+  <meta name="description" content="CodeForge AI — engineering intelligence for evidence-backed coding tasks">
   <title>CodeForge AI</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%23151a1f'/%3E%3Cpath d='M8 5 3 12l5 7M16 5l5 7-5 7M14 4l-4 16' fill='none' stroke='%234cc9b8' stroke-width='2'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="assets/styles.css?v=0.1.4">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23101010'/%3E%3Cpath d='M7.5 5.5 3.5 12l4 6.5M16.5 5.5l4 6.5-4 6.5M13.5 4.5l-3 15' fill='none' stroke='%23C62836' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/styles.css?v=0.4.1">
   <script>
     window.CODEFORGE_DEMO = new URLSearchParams(window.location.search).has("demo");
   </script>
@@ -15,51 +16,98 @@
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
 
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="Primary navigation">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M8 5 3 12l5 7M16 5l5 7-5 7M14 4l-4 16"/>
-          </svg>
+  <div class="app-shell" id="app-shell">
+    <div class="mobile-scrim" id="mobile-scrim" data-action="toggle-sidebar" aria-hidden="true"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-top">
+        <a class="brand" href="#/dashboard" data-route="dashboard" aria-label="CodeForge AI dashboard">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7.5 5.5 3.5 12l4 6.5M16.5 5.5l4 6.5-4 6.5M13.5 4.5l-3 15"/>
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <strong>CODEFORGE AI</strong>
+            <small>Engineering intelligence</small>
+          </span>
+        </a>
+        <button class="icon-btn sidebar-toggle" type="button" data-action="toggle-sidebar" aria-label="Collapse navigation" title="Collapse navigation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 5v14M15 9l-3 3 3 3"/></svg>
+        </button>
+      </div>
+
+      <div class="workspace-card" aria-label="Workspace context">
+        <span class="workspace-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h6l2 2h8v8.5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l2 2h2"/></svg>
         </span>
-        <span class="brand-copy">
-          <strong>CODEFORGE AI</strong>
-          <small>Task factory console</small>
+        <span class="workspace-copy">
+          <span class="workspace-label">Workspace</span>
+          <strong id="workspace-name">Not connected</strong>
+          <span class="workspace-detail mono" id="workspace-detail">No repository</span>
         </span>
       </div>
 
       <nav class="nav" id="primary-nav">
-        <a href="#/dashboard" data-route="dashboard"><span class="nav-index">01</span><span>Dashboard</span></a>
-        <a href="#/repositories" data-route="repositories"><span class="nav-index">02</span><span>Repositories</span></a>
-        <a href="#/discovery" data-route="discovery"><span class="nav-index">03</span><span>Task Discovery</span></a>
-        <a href="#/generation" data-route="generation"><span class="nav-index">04</span><span>Task Generation</span></a>
-        <a href="#/solution" data-route="solution"><span class="nav-index">05</span><span>Reference Solution</span></a>
-        <a href="#/tests" data-route="tests"><span class="nav-index">06</span><span>Test Management</span></a>
-        <a href="#/harbor" data-route="harbor"><span class="nav-index">07</span><span>Harbor Execution</span></a>
-        <a href="#/reports" data-route="reports"><span class="nav-index">08</span><span>Reports</span></a>
+        <div class="nav-group">
+          <p class="nav-label">Overview</p>
+          <a href="#/dashboard" data-route="dashboard"><span class="nav-icon" data-icon="grid"></span><span class="nav-text">Dashboard</span></a>
+          <a href="#/pipeline" data-route="pipeline"><span class="nav-icon" data-icon="pipeline"></span><span class="nav-text">Pipeline</span></a>
+          <a href="#/execution" data-route="execution"><span class="nav-icon" data-icon="pulse"></span><span class="nav-text">Execution</span></a>
+        </div>
+        <div class="nav-group">
+          <p class="nav-label">Build</p>
+          <a href="#/repositories" data-route="repositories"><span class="nav-icon" data-icon="repo"></span><span class="nav-text">Repositories</span></a>
+          <a href="#/discovery" data-route="discovery"><span class="nav-icon" data-icon="sparkles"></span><span class="nav-text">Task discovery</span></a>
+          <a href="#/generation" data-route="generation"><span class="nav-icon" data-icon="layers"></span><span class="nav-text">Task factory</span></a>
+        </div>
+        <div class="nav-group">
+          <p class="nav-label">Verify</p>
+          <a href="#/tasks" data-route="tasks"><span class="nav-icon" data-icon="list"></span><span class="nav-text">Task explorer</span></a>
+          <a href="#/solution" data-route="solution"><span class="nav-icon" data-icon="code"></span><span class="nav-text">Reference</span></a>
+          <a href="#/tests" data-route="tests"><span class="nav-icon" data-icon="flask"></span><span class="nav-text">Test plans</span></a>
+          <a href="#/harbor" data-route="harbor"><span class="nav-icon" data-icon="package"></span><span class="nav-text">Harbor</span></a>
+        </div>
+        <div class="nav-group">
+          <p class="nav-label">Deliver</p>
+          <a href="#/reports" data-route="reports"><span class="nav-icon" data-icon="report"></span><span class="nav-text">Reports</span></a>
+        </div>
       </nav>
 
       <div class="sidebar-foot">
-        <span class="dot dot-muted" aria-hidden="true"></span>
-        <span id="nav-status">Backend not connected</span>
+        <div class="connection-row">
+          <span class="dot dot-muted" id="nav-status-dot" aria-hidden="true"></span>
+          <span id="nav-status">Backend not connected</span>
+        </div>
+        <span class="sidebar-meta" id="sidebar-meta">v0.1.0 · Harbor 0.25.0</span>
       </div>
     </aside>
 
     <div class="main-column">
       <header class="topbar">
-        <div class="topbar-title">
-          <h1 id="page-title">Dashboard</h1>
-          <p id="page-subtitle">Pipeline overview and execution gates</p>
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu" type="button" data-action="toggle-sidebar" aria-label="Open navigation" title="Open navigation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <span>Workspace</span>
+            <span class="crumb-sep" aria-hidden="true">/</span>
+            <span id="breadcrumb-group">Overview</span>
+            <span class="crumb-sep" aria-hidden="true">/</span>
+            <strong id="breadcrumb-page">Dashboard</strong>
+          </nav>
         </div>
         <div class="topbar-actions">
-          <label class="select-wrap">
+          <button class="search-trigger" type="button" data-action="open-command" aria-label="Open global search and commands" title="Search or run a command (Ctrl+K)">
+            <span class="search-glyph" data-icon="search" aria-hidden="true"></span>
+            <span class="search-copy">Search or jump to…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <label class="select-wrap repo-switch">
             <span class="sr-only">Active repository</span>
-            <select id="repository-select" aria-label="Active repository">
-              <option value="click">pallets/click</option>
-            </select>
+            <select id="repository-select" aria-label="Active repository"></select>
           </label>
-          <span class="badge badge-sample" id="data-mode-badge">Checking data source</span>
+          <span class="badge" id="data-mode-badge">Checking data source</span>
         </div>
       </header>
 
@@ -70,15 +118,47 @@
         <span><strong>Prototype sample data.</strong> This view demonstrates structure and interactions only. No repository analysis, test, or Harbor execution has run.</span>
       </div>
 
-      <main id="main-content" class="content" aria-live="polite"></main>
+      <main id="main-content" class="content" tabindex="-1" aria-live="polite"></main>
 
       <footer class="statusbar">
-        <span id="status-text">Ready</span>
-        <span class="statusbar-right">Team Ethics · Innodata AI Hackathon · Track 01</span>
+        <span class="status-left"><span class="status-mark" aria-hidden="true"></span><span id="status-text">Ready</span></span>
+        <span class="status-right"><span id="status-runtime" class="mono">API · connecting</span><span class="status-sep" aria-hidden="true"></span><span>Team Ethics · Innodata AI Hackathon · Track 01</span></span>
       </footer>
     </div>
   </div>
 
-  <script type="module" src="assets/app.js?v=0.1.4"></script>
+  <dialog id="command-dialog" class="command-dialog" aria-labelledby="command-title">
+    <div class="command-box">
+      <div class="command-search">
+        <span data-icon="search" aria-hidden="true"></span>
+        <h2 id="command-title" class="sr-only">Global search and commands</h2>
+        <input id="command-input" type="search" placeholder="Search tasks, pages, and identifiers…" autocomplete="off" spellcheck="false">
+        <button class="icon-btn command-close" type="button" data-action="close-command" aria-label="Close search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <kbd>Esc</kbd>
+      </div>
+      <div id="command-results" class="command-results"></div>
+      <div class="command-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>Enter</kbd> open</span><span>Scope: current workspace</span></div>
+    </div>
+  </dialog>
+
+  <dialog id="log-dialog" class="log-dialog" aria-labelledby="log-title">
+    <div class="log-box">
+      <header class="log-head">
+        <div>
+          <h2 id="log-title">Execution log</h2>
+          <p id="log-meta" class="mono">No log selected</p>
+        </div>
+        <div class="log-actions">
+          <button class="btn btn-small" type="button" data-action="copy-log">Copy</button>
+          <button class="icon-btn" type="button" data-action="close-log" aria-label="Close log"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+      </header>
+      <pre id="log-content" class="log-content" tabindex="0">Select a test row to open its saved log.</pre>
+    </div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+
+  <script type="module" src="assets/app.js?v=0.4.1"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@ from .config import Settings
 from .discovery import discover_candidates
 from .generation import build_task
 from .logging import get_logger
+from .locks import exclusive
 from .models import RepositoryRecord
 from .quality import assess_tasks
 from .repository import RepositoryManager
@@ -50,7 +51,7 @@ class RepositoryService:
 
     def register(self, url: str) -> dict:
         entry = self.manager.entry_for_url(url)
-        with self._lock:
+        with exclusive(self._lock):
             checkout = self.manager.checkout(entry)
 
             try:
@@ -117,7 +118,7 @@ class DiscoveryService:
         self._lock = threading.Lock()
 
     def run(self, repository_id: str, limit: int = 25) -> dict:
-        with self._lock:
+        with exclusive(self._lock):
             record = _repository_record(self.store.load(), repository_id)
             if record is None or record.get("analysis_status") != "analyzed":
                 raise DiscoveryNotReady(
@@ -169,7 +170,7 @@ class TaskGenerationService:
         candidate_ids: list[str] | None = None,
         limit: int | None = None,
     ) -> dict:
-        with self._lock:
+        with exclusive(self._lock):
             state = self.store.load()
             record = _repository_record(state, repository_id)
             if record is None or record.get("analysis_status") != "analyzed":
@@ -235,7 +236,7 @@ class ReferenceService:
         self._lock = threading.Lock()
 
     def extract(self, task_id: str) -> dict:
-        with self._lock:
+        with exclusive(self._lock):
             state = self.store.load()
             task = _task_record(state, task_id)
             if task is None:

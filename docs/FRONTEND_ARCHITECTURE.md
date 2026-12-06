@@ -19,7 +19,7 @@ The `?demo=1` flag is the only way sample data is activated. Without it, the app
 
 ## Visual system
 
-Deep charcoal `#0e1114`, raised surfaces `#151a1f` / `#1a2026`, hairline borders `#263038`, teal `#4cc9b8` used only for current route, primary action, and genuine state. Status is always text plus colour, never colour alone. No gradients, glow, decorative icon tiles, or fabricated statistics. System sans for UI and monospace for commit hashes, commands, and evidence.
+Graphite ground `#101010`, panels and sidebar `#171717`, elevated controls `#202020`, subtle surfaces and internal hairlines `#262626`, structural borders `#353535`. Brand red `#C62836` marks identity, the active navigation rail, and failure evidence; gold `#D6AD55` is reserved for primary actions, selection, focus, links, and the workspace glyph. Success `#55B987`, warning `#D6AD55`, failure `#D45B61`, information `#91A9B8`. Status is always text plus colour, never colour alone. Compact 5 px controls and 7 px panels, hairline borders, system sans for UI, and monospace for commit hashes, commands, counts, and evidence. No gradients (beyond the loading shimmer), glass, glow, decorative icon tiles, or fabricated statistics.
 
 ## Page responsibilities
 
