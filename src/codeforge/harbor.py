@@ -7,6 +7,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -68,6 +69,9 @@ class HarborService:
         self.settings = settings
         self.store = store
         self.manager = manager or RepositoryManager(settings)
+        # A trial shells out to Docker for minutes; a second click must not start
+        # a competing job that writes the same package record.
+        self._run_lock = threading.Lock()
 
     def runtime_status(self) -> dict:
         binary = self._binary()
@@ -274,6 +278,7 @@ class HarborService:
                 errors="replace",
                 timeout=min(self.settings.harbor.timeout_sec, 600),
                 check=False,
+                env=_runtime_env(),
             )
             output = ((result.stdout or "") + (result.stderr or ""))[-250_000:]
             log_path.write_text(output, encoding="utf-8")
@@ -312,6 +317,16 @@ class HarborService:
         return updated
 
     def run(self, task_id: str) -> dict:
+        if not self._run_lock.acquire(blocking=False):
+            raise HarborPackageError(
+                "A Harbor trial is already running. Wait for it to finish before starting another."
+            )
+        try:
+            return self._run_locked(task_id)
+        finally:
+            self._run_lock.release()
+
+    def _run_locked(self, task_id: str) -> dict:
         if not self.settings.execution.allow_harbor_execution:
             raise HarborExecutionDisabled(
                 "Harbor trial execution is disabled. Enable execution.allow_harbor_execution only when Docker is configured."
@@ -356,6 +371,7 @@ class HarborService:
                 errors="replace",
                 timeout=self.settings.harbor.timeout_sec,
                 check=False,
+                env=_runtime_env(),
             )
             output = ((process.stdout or "") + (process.stderr or ""))[-500_000:]
             output_path.write_text(output, encoding="utf-8")
@@ -746,6 +762,12 @@ def _runtime_env() -> dict[str, str]:
     allowed = {
         "PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "WINDIR", "COMSPEC",
         "PATHEXT", "TMP", "TEMP", "TMPDIR", "DOCKER_HOST", "DOCKER_CONFIG",
-        "DOCKER_CONTEXT", "XDG_RUNTIME_DIR",
+        "DOCKER_CONTEXT", "XDG_RUNTIME_DIR", "APPDATA", "LOCALAPPDATA",
+        "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "SSL_CERT_FILE",
+        "REQUESTS_CA_BUNDLE",
     }
-    return {key: value for key, value in os.environ.items() if key in allowed}
+    return {
+        key: value
+        for key, value in os.environ.items()
+        if key in allowed or key.startswith("HARBOR_")
+    }

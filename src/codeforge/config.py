@@ -44,11 +44,20 @@ class LoggingSettings(BaseModel):
     json_output: bool = True
 
 
+class SecuritySettings(BaseModel):
+    allowed_origins: list[str] = Field(default_factory=list)
+    api_token: str | None = None
+    rate_limit_per_minute: int = Field(default=240, gt=0)
+    heavy_rate_limit_per_minute: int = Field(default=20, gt=0)
+    max_request_bytes: int = Field(default=1_000_000, gt=0)
+
+
 class Settings(BaseModel):
     app: AppSettings
     harbor: HarborSettings
     execution: ExecutionSettings
     logging: LoggingSettings
+    security: SecuritySettings = Field(default_factory=SecuritySettings)
     project_root: Path = PROJECT_ROOT
 
     def path(self, key: str) -> Path:
@@ -107,11 +116,23 @@ def load_settings(path: Path | None = None) -> Settings:
         ("harbor", "timeout_sec"): "CODEFORGE_HARBOR_TIMEOUT_SEC",
         ("logging", "level"): "CODEFORGE_LOG_LEVEL",
         ("logging", "json_output"): "CODEFORGE_JSON_LOGS",
+        ("security", "api_token"): "CODEFORGE_API_TOKEN",
+        ("security", "rate_limit_per_minute"): "CODEFORGE_RATE_LIMIT_PER_MINUTE",
+        ("security", "heavy_rate_limit_per_minute"): "CODEFORGE_HEAVY_RATE_LIMIT_PER_MINUTE",
+        ("security", "max_request_bytes"): "CODEFORGE_MAX_REQUEST_BYTES",
     }
     for (section, key), env_name in overrides.items():
         if env_name in os.environ:
             current = data.get(section, {}).get(key, "")
+            if current is None:
+                current = ""
             data.setdefault(section, {})[key] = _coerce(os.environ[env_name], current)
+
+    if "CODEFORGE_ALLOWED_ORIGINS" in os.environ:
+        raw_origins = os.environ["CODEFORGE_ALLOWED_ORIGINS"]
+        data.setdefault("security", {})["allowed_origins"] = [
+            item.strip().rstrip("/") for item in raw_origins.split(",") if item.strip()
+        ]
 
     try:
         return Settings.model_validate(data)
